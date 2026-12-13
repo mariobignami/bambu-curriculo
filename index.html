@@ -110,14 +110,21 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0
 .tpl .mini .h{font-size:7px;font-weight:700;letter-spacing:.08em;margin-top:6px;border-bottom:1px solid #ddd;padding-bottom:2px}
 .tpl .mini .l{height:3px;background:#e3e3e3;border-radius:2px;margin-top:3px}
 .tpl .cap{font-size:12px;font-weight:600;color:var(--ink);margin-top:6px;text-align:center}
-.previewcol{position:sticky;top:66px;min-width:0}
-@media(max-width:1020px){.previewcol{position:static}}
-.pvbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+/* The preview column sticks beside the editor and scrolls on its own, so
+   the foot of a two-page sheet is always reachable instead of being
+   trapped below the viewport by the sticky column. */
+.previewcol{position:sticky;top:66px;min-width:0;max-height:calc(100vh - 82px);
+  overflow-y:auto;overscroll-behavior:contain;padding:0 2px 6px 0}
+@media(max-width:1020px){.previewcol{position:static;max-height:none;overflow:visible}}
+.pvbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;
+  position:sticky;top:0;z-index:5;background:var(--bg);padding:2px 0 8px}
 .pvbar .pages{font-family:var(--mono);font-size:12px;color:var(--muted)}
 .sheetwrap{background:#cfd8cd;border-radius:var(--radius);padding:22px 12px;overflow:hidden}
 @media(prefers-color-scheme:dark){.sheetwrap{background:#101a13}}
 .sheet{background:#fff;color:#1c1c1c;width:794px;margin:0 auto;box-shadow:0 6px 28px rgba(0,0,0,.25);
-  transform-origin:top center;position:relative}
+  /* Scaled from the top-left corner and centered by margin in scaleSheet:
+     scaling around the center pushed a phone-width sheet off to the right. */
+  transform-origin:top left;position:relative}
 .sheet .pagebreak{position:absolute;left:0;right:0;border-top:2px dashed #e0a100;pointer-events:none;z-index:2}
 .sheet .pagebreak span{position:absolute;right:8px;top:-9px;background:#fdf3d7;color:#7a5b00;font-size:10px;
   font-family:var(--mono);padding:1px 7px;border-radius:99px}
@@ -135,6 +142,13 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0
 .cv ul{margin:5px 0 0;padding-left:17px}
 .cv li{margin:2.5px 0}
 .cv p{margin:0}
+/* The sheet's bottom padding is the page footer margin, so the last item
+   adds no margin of its own: the breathing room at the end of the last
+   page is exactly the margin, no extra dead space. */
+.cv section:last-child{margin-bottom:0}
+.cv .job:last-child{margin-bottom:0}
+.cv li:last-child{margin-bottom:0}
+.cv .pagespacer{display:block}
 .cv .skills{line-height:1.7}
 .cv .meta{font-size:12.5px;color:#444}
 .cv a{color:inherit;text-decoration:none}
@@ -198,14 +212,21 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0
   background:var(--green-d);color:#eaf4ec;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;
   box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
-footer{max-width:1440px;margin:0 auto;padding:6px 18px 34px;color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+footer{max-width:1440px;margin:0 auto;padding:10px 18px 38px;color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 footer .spacer{flex:1}
 .hidden{display:none!important}
 @media print{
+  /* The sheet padding is the page margin on every side, footer included,
+     so the printer adds none of its own. */
+  @page{margin:0}
   header.top,.toolbar,.editorcol,.pvbar,footer{display:none!important}
-  body{background:#fff}.wrap{display:block;padding:0}
-  .sheetwrap{background:#fff;padding:0}.sheet{box-shadow:none;transform:none!important;width:auto}
+  body{background:#fff;padding-bottom:0}.wrap{display:block;padding:0}
+  .previewcol{position:static;max-height:none;overflow:visible}
+  .sheetwrap{background:#fff;padding:0;height:auto!important}
+  .sheet{box-shadow:none;transform:none!important;width:auto;height:auto!important;margin:0!important}
   .sheet .pagebreak{display:none}.cv{min-height:0}
+  .cv h2,.cv .jobhead{break-after:avoid;page-break-after:avoid}
+  .cv li{break-inside:avoid;page-break-inside:avoid}
 }
 </style>
 <!-- Google Analytics -->
@@ -972,6 +993,63 @@ function renderPreview(){
   sheet.innerHTML = h;
   scaleSheet();
 }
+/* A4 at 96dpi is 794x1123px and the sheet padding (52px) is the page
+   margin on every side. Content may only live between the top margin of
+   its page and the footer margin above the page break, the same on every
+   page: a block that would cross into the footer margin (or leave a
+   section title / job header orphaned there) is pushed to the top margin
+   of the next page with a spacer. The sheet then ends right after the
+   last block plus the footer margin, so the last page carries no extra
+   dead space beyond that margin. */
+var CV_PAGE_H = 1123, CV_PAGE_MARGIN = 52;
+function paginatePreview(cv){
+  $all(".pagespacer", cv).forEach(function(el){ el.remove(); });
+  var blocks = $all(".head, section > h2, section > p, .jobhead, li, .job > p", cv);
+  function rect(el){
+    var r = el.getBoundingClientRect(), c = cv.getBoundingClientRect();
+    return {top:r.top - c.top, bottom:r.bottom - c.top, height:r.height};
+  }
+  blocks.forEach(function(el, idx){
+    var r = rect(el);
+    if(!r.height || el.classList.contains("head")) return;
+    var page = Math.floor(r.top / CV_PAGE_H);
+    var limit = (page + 1) * CV_PAGE_H - CV_PAGE_MARGIN;
+    /* Keep-with-next: a section title travels with the first item under
+       it, a job header with its first bullet. */
+    var keepBottom = r.bottom;
+    if(el.tagName === "H2" || el.classList.contains("jobhead")){
+      var nxt = blocks[idx + 1];
+      if(nxt && rect(nxt).height <= CV_PAGE_H - CV_PAGE_MARGIN * 2)
+        keepBottom = Math.max(keepBottom, rect(nxt).bottom);
+      if(el.tagName === "H2" && nxt && nxt.classList.contains("jobhead") &&
+         blocks[idx + 2] &&
+         rect(blocks[idx + 2]).height <= CV_PAGE_H - CV_PAGE_MARGIN * 2)
+        keepBottom = Math.max(keepBottom, rect(blocks[idx + 2]).bottom);
+    }
+    var mustPush = false;
+    if(r.top >= limit - 4){
+      mustPush = true; /* starts inside the footer margin */
+    } else if(keepBottom > limit + 1 && r.height <= CV_PAGE_H - CV_PAGE_MARGIN * 2){
+      /* A long paragraph may split across pages, but never with fewer
+         than about two lines left above the footer margin. */
+      mustPush = !(el.tagName === "P" && r.height > 180 && limit - r.top >= 44);
+    }
+    if(!mustPush) return;
+    var target = (page + 1) * CV_PAGE_H + CV_PAGE_MARGIN;
+    if(r.top >= target - 4) return;
+    var anchor = el.classList.contains("jobhead") ? el.parentNode : el;
+    var spacer = document.createElement("div");
+    spacer.className = "pagespacer";
+    spacer.setAttribute("aria-hidden", "true");
+    spacer.style.height = Math.max(0, target - r.top) + "px";
+    anchor.parentNode.insertBefore(spacer, anchor);
+    /* Margin collapsing can shift the result; correct once so the block
+       lands exactly on the next page's top margin. */
+    var delta = target - rect(el).top;
+    if(Math.abs(delta) > 1)
+      spacer.style.height = Math.max(0, parseFloat(spacer.style.height) + delta) + "px";
+  });
+}
 function scaleSheet(){
   var wrap = document.getElementById("sheetWrap"), sheet = document.getElementById("sheet");
   if(!wrap || !sheet) return;
@@ -979,16 +1057,20 @@ function scaleSheet(){
   var avail = wrap.clientWidth - 24;
   var scale = Math.min(1, avail / 794);
   var cv = sheet.querySelector(".cv");
-  var height = cv ? cv.offsetHeight : 1123;
+  if(cv) paginatePreview(cv);
+  var height = cv ? cv.offsetHeight : CV_PAGE_H;
   sheet.style.transform = "scale(" + scale + ")";
+  sheet.style.marginLeft = Math.max(0, (avail - 794 * scale) / 2) + "px";
+  sheet.style.marginRight = "0";
   sheet.style.height = height + "px";
   wrap.style.height = (height * scale + 44) + "px";
-  /* page break guides + page count */
+  /* page break guides + page count (the footer margin below the last
+     block is not another page) */
   $all(".pagebreak", sheet).forEach(function(el){ el.remove(); });
-  var pages = Math.max(1, Math.ceil(height / 1123));
+  var pages = Math.max(1, Math.ceil((height - CV_PAGE_MARGIN) / CV_PAGE_H));
   for(var i=1;i<pages;i++){
     var pb = document.createElement("div");
-    pb.className = "pagebreak"; pb.style.top = (i*1123) + "px";
+    pb.className = "pagebreak"; pb.style.top = (i*CV_PAGE_H) + "px";
     pb.innerHTML = "<span>" + esc(t("pageBreak")) + " " + i + "</span>";
     sheet.appendChild(pb);
   }
@@ -1142,12 +1224,21 @@ function buildPdf(d, letterMode){
   var jsPDF = window.jspdf.jsPDF;
   var doc = new jsPDF({unit:"mm", format:"a4"});
   var W = 210, H = 297, M = 16, CW = W - M*2;
+  /* One margin on every side of every page: content stops at BOTTOM and
+     resumes at M on the next page, so the footer breathing room is the
+     same throughout and nothing sits glued to the bottom edge. */
+  var BOTTOM = H - M;
   var accent = hexRgb(d.design.accent);
   var fontFamily = d.design.font === "sans" ? "helvetica" : "times";
   var base = d.design.size === "s" ? 10 : d.design.size === "l" ? 11.5 : 10.7;
   var lh = d.design.density === "dense" ? 1.32 : d.design.density === "airy" ? 1.6 : 1.45;
   var y = M;
-  function ensure(h){ if(y + h > H - M){ doc.addPage(); y = M; } }
+  function ensure(h){ if(y + h > BOTTOM){ doc.addPage(); y = M; } }
+  function lineHeight(size){ return size * 0.3528 * lh; }
+  /* How many lines of this height fit above the footer margin. */
+  function linesFit(size){
+    return Math.max(0, Math.floor((BOTTOM - y) / lineHeight(size) + 0.001));
+  }
   function setFont(style, size, color){
     doc.setFont(fontFamily, style); doc.setFontSize(size);
     doc.setTextColor(color[0], color[1], color[2]);
@@ -1156,23 +1247,42 @@ function buildPdf(d, letterMode){
     doc.setFont(fontFamily, style); doc.setFontSize(size);
     return doc.splitTextToSize(String(text), width || CW);
   }
+  /* Draw wrapped lines with widow/orphan control: a block never leaves a
+     single line alone above the footer margin nor carries a single last
+     line to the next page when it can move one more line with it. */
+  function drawLines(lines, size, style, color, indent, bullet){
+    var lineH = lineHeight(size), i = 0;
+    while(i < lines.length){
+      var fit = linesFit(size), remaining = lines.length - i;
+      if(fit >= remaining){
+        fit = remaining;
+      } else if(fit < 2 || remaining <= 3){
+        /* Short blocks move whole instead of being cut across the break. */
+        doc.addPage(); y = M; continue;
+      } else if(remaining - fit === 1 && fit >= 3){
+        fit -= 1; /* carry two lines over instead of a widow */
+      }
+      for(var k = 0; k < fit; k++, i++){
+        setFont(style, size, color);
+        if(bullet && i === 0) doc.text("•", M + 1.2, y + size*0.3528);
+        doc.text(lines[i], M + indent, y + size*0.3528);
+        y += lineH;
+      }
+      if(i < lines.length){ doc.addPage(); y = M; }
+    }
+  }
   function para(text, opts){
     opts = opts || {};
     var size = opts.size || base, style = opts.style || "normal";
     var color = opts.color || [28,28,28];
     var indent = opts.indent || 0;
-    var lines = wrap(text, size, style, CW - indent);
-    var lineH = size * 0.3528 * lh;
-    lines.forEach(function(line){
-      ensure(lineH);
-      setFont(style, size, color);
-      doc.text(line, M + indent, y + size*0.3528);
-      y += lineH;
-    });
+    drawLines(wrap(text, size, style, CW - indent), size, style, color, indent, false);
     if(opts.after) y += opts.after;
   }
-  function heading(text){
-    y += 5; ensure(10);
+  /* keepMm = room the first content under the title needs, so a section
+     title is never orphaned at the foot of a page. */
+  function heading(text, keepMm){
+    y += 5; ensure(5.8 + (keepMm || lineHeight(base) * 2));
     var color = (d.design.template==="modern"||d.design.template==="exec") ? accent :
       d.design.template==="minimal" ? [120,120,120] : [28,28,28];
     setFont("bold", base*0.92, color);
@@ -1238,28 +1348,26 @@ function buildPdf(d, letterMode){
   if(d.summary.trim()){ heading(t("cvSummary")); para(d.summary.trim()); }
   var jobs = d.experience.filter(function(j){return j.role||j.company||bulletsOf(j).length;});
   if(jobs.length){
-    heading(t("cvExperience"));
+    heading(t("cvExperience"), base*0.58 + lineHeight(base) * 2);
     jobs.forEach(function(j){
-      ensure(12);
       var titleLine = [j.role, j.company].filter(Boolean).join(" · ") + (j.location ? " · " + j.location : "");
       var dates = dateRange(j);
-      setFont("bold", base*1.04, [28,28,28]);
       var tl = wrap(titleLine, base*1.04, "bold", CW - (dates ? 42 : 0));
+      var bulletLines = bulletsOf(j).map(function(b){ return wrap(b, base, "normal", CW - 6); });
+      var firstBulletLines = bulletLines.length ? bulletLines[0].length : 0;
+      /* The job header travels with its first bullet (at least two lines
+         of it, or the whole bullet when it is shorter). */
+      ensure(tl.length * base*0.58 +
+        Math.min(2, firstBulletLines) * lineHeight(base));
+      setFont("bold", base*1.04, [28,28,28]);
       doc.text(tl[0] || "", M, y + base*0.37);
       if(dates){ setFont("normal", base*0.88, [90,90,90]);
         doc.text(dates, W-M, y + base*0.37, {align:"right"}); }
       y += base*0.58;
       for(var i=1;i<tl.length;i++){ setFont("bold", base*1.04, [28,28,28]);
         doc.text(tl[i], M, y + base*0.37); y += base*0.58; }
-      bulletsOf(j).forEach(function(b){
-        var lines = wrap(b, base, "normal", CW - 6);
-        lines.forEach(function(line, li){
-          ensure(base*0.3528*lh);
-          setFont("normal", base, [28,28,28]);
-          if(li===0) doc.text("•", M + 1.2, y + base*0.3528);
-          doc.text(line, M + 6, y + base*0.3528);
-          y += base*0.3528*lh;
-        });
+      bulletLines.forEach(function(lines){
+        drawLines(lines, base, "normal", [28,28,28], 6, true);
         y += 0.7;
       });
       y += 3;
@@ -1267,9 +1375,10 @@ function buildPdf(d, letterMode){
   }
   var edu = d.education.filter(function(e){return e.degree||e.school;});
   if(edu.length){
-    heading(t("cvEducation"));
+    heading(t("cvEducation"), base*0.58 + lineHeight(base));
     edu.forEach(function(e){
-      ensure(10);
+      /* Degree line travels with at least the first details line. */
+      ensure(base*0.58 + (e.details ? lineHeight(base*0.94) : 0));
       var line = [e.degree, e.school].filter(Boolean).join(" · ") + (e.location ? " · " + e.location : "");
       var dates = dateRange(e);
       setFont("bold", base*1.02, [28,28,28]);
@@ -1289,8 +1398,10 @@ function buildPdf(d, letterMode){
   if(certs.length){ heading(t("cvCerts"));
     certs.forEach(function(x){ para([x.name,x.issuer,x.year].filter(Boolean).join(" · "), {after:1.2}); }); }
   var projs = d.projects.filter(function(x){return x.name;});
-  if(projs.length){ heading(t("cvProjects"));
+  if(projs.length){ heading(t("cvProjects"), lineHeight(base) * 2);
     projs.forEach(function(x){
+      /* Project name travels with at least one description line. */
+      ensure(lineHeight(base) + (x.desc ? lineHeight(base) : 0));
       para(x.name + (x.link ? " · " + x.link : ""), {style:"bold", after:0.4});
       if(x.desc) para(x.desc, {after:2});
     }); }
@@ -1756,32 +1867,70 @@ function impHeaderLike(line){
   return true;
 }
 
-/* Join wrapped lines into bullet items: a bullet marker starts a new item;
-   wrapped continuation lines (long previous line, lowercase start, trailing
-   comma/hyphen, unbalanced parenthesis) merge into the current item. */
+/* Join wrapped lines into bullet items. Three shapes show up in real files:
+   - Marked bullets ("• ..."): a marker starts a new item and every
+     unmarked line after it is that item wrapping (or its second sentence),
+     even when it starts with a capital ("• ... Windows." / "Operating ...").
+   - An unmarked list (common Brazilian layout): each original line is one
+     item, usually starting with a capital and with no final period. Those
+     lines must stay separate bullets; only a real mid-sentence break joins
+     (lowercase start, open parenthesis, trailing connector/hyphen).
+   - Wrapped paragraphs (LinkedIn layout): most lines start lowercase or
+     end with a comma/period, so a long line with no final period is a wrap
+     and joins the next line, capital or not ("... mission-critical" /
+     "DevOps platforms, ...").
+   The block as a whole decides between the last two: a list block is mostly
+   capital-start lines with almost no final periods or trailing commas. */
 function impJoinBullets(lines){
-  var bullets = [], cur = null, prevRaw = "";
-  lines.forEach(function(raw){
-    var line = raw.trim();
-    if(!line) return;
+  var cleaned = lines.map(function(l){ return String(l||"").trim(); })
+    .filter(Boolean);
+  var hasMarkers = cleaned.some(impIsBullet);
+  var upper = 0, periodEnd = 0, commaEnd = 0;
+  cleaned.forEach(function(line){
+    if(/^[A-ZÀ-Ú]/.test(line)) upper++;
+    if(/[.!?]$/.test(line)) periodEnd++;
+    if(/,$/.test(line)) commaEnd++;
+  });
+  var listLike = !hasMarkers && cleaned.length >= 3 &&
+    upper / cleaned.length >= 0.65 &&
+    periodEnd / cleaned.length <= 0.25 &&
+    commaEnd / cleaned.length <= 0.2;
+  var bullets = [], cur = null, prevRaw = "", curMarked = false;
+  cleaned.forEach(function(line){
     if(impIsBullet(line)){
       if(cur) bullets.push(cur);
       cur = impStripBullet(line);
+      curMarked = true;
     } else if(cur === null){
       cur = line;
+      curMarked = false;
     } else {
       var openParens = (cur.match(/\(/g)||[]).length - (cur.match(/\)/g)||[]).length;
-      var continuation = openParens > 0 ||
-        /[,;:]$/.test(prevRaw) ||
-        /\b(and|e|ou|or|com|with|de|da|do|para|to|of|the|em|no|na|por|by|a|o|as|os|um|uma)$/i.test(prevRaw) ||
-        /^[a-zà-ú]/.test(line) ||
-        (prevRaw.length >= 48 && !/[.!?]$/.test(prevRaw)) ||
-        (prevRaw.length >= 48 && /^[a-zà-ú]/.test(line));
+      /* (^|\s), not \b: \b is ASCII-only, so "distribuída" would match
+         the connector "da" and "solução" the connector "o". */
+      var connectorEnd =
+        /(^|\s)(and|e|ou|or|com|with|de|da|do|das|dos|para|to|of|the|em|no|na|nos|nas|por|by|a|o|as|os|um|uma|ao|aos)$/i
+          .test(prevRaw);
+      var continuation;
+      if(curMarked){
+        continuation = true;
+      } else if(listLike){
+        /* One original line = one bullet. A trailing comma/semicolon here
+           is item punctuation, not a wrap, so it does not join either. */
+        continuation = openParens > 0 || connectorEnd ||
+          /^[a-zà-ú(]/.test(line) || /[-\/&]$/.test(prevRaw);
+      } else {
+        continuation = openParens > 0 ||
+          /[,;:]$/.test(prevRaw) || connectorEnd ||
+          /^[a-zà-ú]/.test(line) ||
+          (prevRaw.length >= 48 && !/[.!?]$/.test(prevRaw));
+      }
       if(continuation){
         cur = /-$/.test(prevRaw) && /^[a-zà-ú]/.test(line) ? cur + line : cur + " " + line;
       } else {
         bullets.push(cur);
         cur = line;
+        curMarked = false;
       }
     }
     prevRaw = line;
@@ -1789,6 +1938,10 @@ function impJoinBullets(lines){
   if(cur) bullets.push(cur);
   return bullets.map(function(b){ return impFixSpacing(impStripBullet(b)); })
     .filter(function(b){ return b.length > 1; });
+}
+function impCapitalizeFirst(s){
+  s = String(s||"");
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 function impJoinParagraph(lines){
   return impFixSpacing(lines.map(function(l){ return impStripBullet(l); }).join(" "));
@@ -2117,7 +2270,8 @@ function impParseExperience(lines){
       break;
     }
     jobs.push({
-      id: uid(), role: impFixSpacing(role), company: impFixSpacing(company),
+      id: uid(), role: impCapitalizeFirst(impFixSpacing(role)),
+      company: impFixSpacing(company),
       location: impFixSpacing(location),
       start: anchor.range.start, end: anchor.range.current ? "" : anchor.range.end,
       current: anchor.range.current,
@@ -2237,7 +2391,12 @@ function impParseSkills(lines){
   });
   impJoinItems(merged).forEach(function(item){
     item.split(/[,;•·|]/).forEach(function(part){
-      var s = impFixSpacing(part.replace(/^[-–—]\s+/,""));
+      /* PDF extraction spaces out the hyphen in compound words:
+         "Análise físico - química" is one skill, "físico-química". Only
+         lowercase-to-lowercase joins, so ranges and dashes stay put. */
+      var s = impFixSpacing(part.replace(/^[-–—]\s+/,"")
+        .replace(/([a-zà-ú])\s+-\s*([a-zà-ú])/g,"$1-$2")
+        .replace(/([a-zà-ú])\s*-\s+([a-zà-ú])/g,"$1-$2"));
       var key = impNorm(s);
       if(s.length >= 2 && s.length <= 60 && !seen[key] && !impIsContactLine(s)){
         seen[key] = true; skills.push(s);
