@@ -1506,11 +1506,19 @@ function extractFromPdf(file){
             function flush(){
               if(!frags.length) return;
               frags.sort(function(a,b){ return a.x - b.x; });
-              var line = "";
+              var line = "", prevEnd = null;
               frags.forEach(function(f){
                 if(!line) line = f.s;
+                /* A wide horizontal gap means a new column/cell on the
+                   same visual row (e.g. a 3-column skills table): keep the
+                   cells apart with a separator the parser can split on,
+                   instead of gluing them into one long phrase. */
+                else if(prevEnd !== null && f.x - prevEnd > 24 &&
+                        !/[•·|]\s*$/.test(line) && !/^\s*[•·|]/.test(f.s))
+                  line += " • " + f.s.trim();
                 else if(/\s$/.test(line) || /^[\s,.;:!?%)\]]/.test(f.s)) line += f.s;
                 else line += " " + f.s;
+                prevEnd = f.x + (f.w || 0);
               });
               if(line.trim()) lines.push(line.replace(/\s+/g," ").trim());
               frags = [];
@@ -1519,7 +1527,7 @@ function extractFromPdf(file){
               if(!it.str || !it.str.trim()){ if(it.hasEOL) flush(); return; }
               var yPos = Math.round(it.transform[5]);
               if(lastY !== null && Math.abs(yPos-lastY) > 2) flush();
-              frags.push({x: it.transform[4], s: it.str});
+              frags.push({x: it.transform[4], w: it.width || 0, s: it.str});
               lastY = yPos;
               if(it.hasEOL) flush();
             });
@@ -1585,6 +1593,13 @@ var IMP_HEADINGS = {
   "skills":"skills","habilidades":"skills","competencias":"skills","competencias tecnicas":"skills",
   "habilidades tecnicas":"skills","conhecimentos":"skills","tecnologias":"skills","tech stack":"skills",
   "ferramentas":"skills","aptitudes":"skills","conocimientos":"skills","habilidades e competencias":"skills",
+  "competencias e habilidades":"skills","competencias e habilidades tecnicas":"skills",
+  "habilidades e qualificacoes":"skills","qualificacoes e competencias":"skills",
+  "principais competencias e habilidades":"skills","competencias profissionais":"skills",
+  "habilidades profissionais":"skills","competencias e qualificacoes":"skills",
+  "conhecimentos tecnicos":"skills","conhecimentos e habilidades":"skills",
+  "areas de atuacao":"skills","especialidades":"skills","core skills":"skills",
+  "technical skills":"skills","habilidades tecnicas e competencias":"skills",
   "languages":"languages","idiomas":"languages","linguas":"languages","idiomas e linguas":"languages",
   "certifications":"certs","certificacoes":"certs","certificaciones":"certs",
   "licenses & certifications":"certs","licencas e certificacoes":"certs",
@@ -1619,13 +1634,19 @@ function impHeadingType(line){
 var IMP_MONTHS = {jan:1,ene:1,fev:2,feb:2,mar:3,abr:4,apr:4,mai:5,may:5,jun:6,
   jul:7,ago:8,aug:8,set:9,sep:9,out:10,oct:10,nov:11,dez:12,dec:12,dic:12};
 var IMP_MONTH_RE = "(?:jan(?:uary|eiro)?|ene(?:ro)?|fev(?:ereiro)?|feb(?:ruary)?|mar(?:ço|co|ch|zo)?|abr(?:il)?|apr(?:il)?|mai(?:o)?|may|jun(?:ho|e|io)?|jul(?:ho|y|io)?|ago(?:sto)?|aug(?:ust)?|set(?:embro)?|sep(?:t(?:ember)?|tiembre)?|out(?:ubro)?|oct(?:ober|ubre)?|nov(?:embro|ember|iembre)?|dez(?:embro)?|dec(?:ember)?|dic(?:iembre)?)";
-var IMP_DATE_TOKEN = "(?:(" + IMP_MONTH_RE + ")\\.?[\\s\\/](?:de\\s+)?(\\d{4})|(\\d{1,2})\\/(\\d{4})|(\\d{4})-(\\d{1,2})\\b|(\\d{4}))";
+/* Month + year accepts "jan 2020", "jan/2020", "jan-2020" and the short
+   "jan-20" (2-digit year) common in Brazilian resumes. */
+var IMP_DATE_TOKEN = "(?:(" + IMP_MONTH_RE + ")\\.?[\\s\\/-](?:de\\s+)?(\\d{4}|\\d{2})\\b|(\\d{1,2})\\/(\\d{4})|(\\d{4})-(\\d{1,2})\\b|(\\d{4}))";
 var IMP_RANGE_RE = new RegExp(IMP_DATE_TOKEN +
   "\\s*(?:-|–|—|\\ba\\b|\\bto\\b|\\bate\\b|\\bhasta\\b)\\s*" +
   "(?:(present|presente|atual|current|actualidad|hoje|o momento|now|currente)|" + IMP_DATE_TOKEN + ")", "i");
 function impTokenToYM(monthName, year, mm, yyyy, yyyy2, mm2, yearOnly, isEnd){
   var y, m;
-  if(monthName){ m = IMP_MONTHS[impNorm(monthName).slice(0,3)]; y = parseInt(year,10); }
+  if(monthName){
+    m = IMP_MONTHS[impNorm(monthName).slice(0,3)];
+    y = parseInt(year,10);
+    if(String(year).length === 2) y += y <= 49 ? 2000 : 1900;
+  }
   else if(mm){ m = parseInt(mm,10); y = parseInt(yyyy,10); }
   else if(yyyy2){ y = parseInt(yyyy2,10); m = parseInt(mm2,10); }
   else { y = parseInt(yearOnly,10); m = isEnd ? 12 : 1; }
@@ -1643,9 +1664,15 @@ function impParseDateRange(line){
   if(!current){
     end = impTokenToYM(m[9],m[10],m[11],m[12],m[13],m[14],m[15],true);
     if(!end) return null;
+    /* A 2-digit end year that lands before the start ("jun-2025 – nov-20")
+       is a truncated year in the source file: keep the month, use the
+       start year. */
+    if(end < start && m[10] && String(m[10]).length === 2)
+      end = start.slice(0,4) + end.slice(4);
   }
   var rest = (line.slice(0, m.index) + " " + line.slice(m.index + m[0].length))
     .replace(/\(\s*\d+\s*(years?|anos?|anos|año|años)?[^)]*\)/gi," ")
+    .replace(/[·•|]\s*\d+\s*(years?|yrs?|anos?|años?|months?|mos|meses|mês)\b[^|·•]*/gi," ")
     .replace(/\(\s*\)/g," ")
     .replace(/^[\s·•|,\-–—()]+|[\s·•|,\-–—()]+$/g,"")
     .replace(/\s+/g," ").trim();
@@ -1667,13 +1694,18 @@ var IMP_ROLE_WORDS = ["analista","analyst","engenheiro","engineer","desenvolvedo
   "enfermeiro","nurse","medico","advogado","contador","accountant","soldier","soldado","internship",
   "trainee","aprendiz","product owner","scrum master","tech lead","head","chief","executivo","executive",
   "representante","representative","promotor","estoquista","caixa","recepcionista","secretaria",
-  "motorista","driver","entregador","mecanico","eletricista","pedreiro","pintor","cozinheiro","garcom"];
+  "motorista","driver","entregador","mecanico","eletricista","pedreiro","pintor","cozinheiro","garcom",
+  "tecnica","operadora","engenheira","coordenadora","consultora","arquiteta","administradora",
+  "desenvolvedora","programadora","supervisora","diretora","vendedora","enfermeira","medica",
+  "advogada","contadora","cozinheira","promotora","entregadora","mecanica","soldadora","costureira",
+  "cuidadora","zeladora","porteira","vigilante","farmaceutica","psicologa","pedagoga","professora"];
 var IMP_COMPANY_WORDS = ["ltda","s.a","s/a","inc","ltd","eireli","eirelle","corp","company","empresa",
   "grupo","group","tecnologia","tecnologias","sistemas","solutions","solucoes","consultoria","banco",
   "bank","industrias","industria","comercio","servicos","services","digital","labs","software"];
-var IMP_SCHOOL_WORDS = ["universidade","university","faculdade","instituto","institute","escola","school",
+var IMP_SCHOOL_WORDS = ["universidade","university","faculdade","faculdades","instituto","institute","escola","school",
   "college","senai","senac","fatec","centro universitario","fundacao","academia","academy","puc","usp",
-  "unicamp","unesp","etec","colegio"];
+  "unicamp","unesp","etec","colegio","educacional","ensino","anhanguera","estacio","unip","uninter",
+  "cruzeiro do sul","pitagoras","kroton","senai","sesi","cefet","ifsp","ifmg","ifrj","ufmg","ufrj","ufpr"];
 var IMP_DEGREE_WORDS = ["bacharel","bacharelado","tecnologo","licenciatura","mba","pos-graduacao",
   "pos graduacao","mestrado","doutorado","graduacao","ensino medio","ensino fundamental","tecnico em",
   "degree","bachelor","master","phd","doctorate","associate","analise e desenvolvimento","sistemas de informacao",
@@ -1796,6 +1828,16 @@ function impFormatPhone(raw){
   return String(raw).replace(/\s+/g," ").trim();
 }
 function impExtractContact(allText, priorityLines, personal){
+  /* PDF extraction often spaces out hyphens: "linkedin.com/in/nome
+     -sobrenome", "(15) 99758 - 7238". Rejoin profile slugs first. */
+  allText = String(allText||"")
+    .replace(/((?:linkedin\.com\/in|github\.com)\/[A-Za-z0-9_%]+)\s+-\s*([A-Za-z0-9_%]+)/gi,"$1-$2")
+    .replace(/((?:linkedin\.com\/in|github\.com)\/[A-Za-z0-9_%]+(?:-[A-Za-z0-9_%]+)*)\s*-\s+([A-Za-z0-9_%]+)/gi,"$1-$2");
+  priorityLines = priorityLines.map(function(l){
+    return String(l)
+      .replace(/((?:linkedin\.com\/in|github\.com)\/[A-Za-z0-9_%]+)\s+-\s*([A-Za-z0-9_%]+)/gi,"$1-$2")
+      .replace(/((?:linkedin\.com\/in|github\.com)\/[A-Za-z0-9_%]+(?:-[A-Za-z0-9_%]+)*)\s*-\s+([A-Za-z0-9_%]+)/gi,"$1-$2");
+  });
   var email = allText.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
   if(email) personal.email = email[0].toLowerCase();
   var linkedin = allText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i);
@@ -1807,11 +1849,12 @@ function impExtractContact(allText, priorityLines, personal){
     personal.github = "github.com/" +
       github[0].replace(/.*github\.com\//i,"").replace(/\/+$/,"");
   var phonePatterns = [
-    /\+55[\s.-]?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]\d{4}/,
-    /\(\d{2}\)\s?9?\d{4}[\s.-]\d{4}/,
-    /\b\d{2}\s9\d{4}[\s.-]\d{4}\b/,
-    /\b\d{2}\s\d{4}[\s.-]\d{4}\b/,
-    /\+\d{1,3}[\s.-]\d{2,3}[\s.-]\d{4,5}[\s.-]\d{4}/
+    /\+55[\s.-]?\(?\d{2}\)?[\s.-]?9?\d{4}\s*[-.]\s*\d{4}/,
+    /\(\d{2}\)\s*9?\d{4}\s*[-.]\s*\d{4}/,
+    /\(\d{2}\)\s*9?\d{4}\s+\d{4}/,
+    /\b\d{2}\s9\d{4}\s*[-.]\s*\d{4}\b/,
+    /\b\d{2}\s\d{4}\s*[-.]\s*\d{4}\b/,
+    /\+\d{1,3}[\s.-]\d{2,3}[\s.-]\d{4,5}\s*[-.]\s*\d{4}/
   ];
   var scopes = [priorityLines.join("\n"), allText];
   for(var s = 0; s < scopes.length && !personal.phone; s++){
@@ -1869,62 +1912,213 @@ function impSplitRoleCompany(headerLines, prevCompany){
   }
   return {role: impFixSpacing(role), company: impFixSpacing(company)};
 }
+/* ---------- header-line analysis (BR layout) ----------
+   The common Brazilian layout puts the period on the company line and the
+   role on the next line:
+     EMPRESA – Descrição | jun-2025 – nov-2025 | Cotia, SP
+     Técnica de Tratamento de Água I
+     • bullets...
+   The date line itself is the anchor: company/location come from that
+   line, the role from the line right after it, and bullets are only the
+   lines after that, up to the next date line. Nothing is borrowed from
+   the previous job (that used to shift every job by one line). The
+   LinkedIn layout (company / role lines above a bare date line) keeps
+   the walk-back behaviour. */
+function impIsTitlecaseLine(line){
+  var words = String(line||"").split(/\s+/).filter(Boolean);
+  if(!words.length) return false;
+  return words.every(function(w){
+    return /^[A-ZÀ-Ú0-9]/.test(w) || /^(de|da|do|das|dos|e|em|a|o|y|del|la|and|of|the|&|\/|-)$/i.test(w);
+  });
+}
+function impLooksLikeRoleLine(line){
+  if(!line || line.length > 62 || impIsBullet(line) || impIsContactLine(line)) return false;
+  if(/[.!?;]$/.test(line) || impParseDateRange(line)) return false;
+  if(impWordScore(line, IMP_ROLE_WORDS) > 0 && line.split(/\s+/).length <= 8) return true;
+  return line.length <= 45 && impIsTitlecaseLine(line) && !impIsLocationLine(line);
+}
+function impLooksLikeCompanyLine(line){
+  if(!line || line.length > 75 || impIsBullet(line) || impIsContactLine(line)) return false;
+  if(/[.!?;]$/.test(line) || impParseDateRange(line) || impIsLocationSegment(line)) return false;
+  if(line.split(/\s+/).length > 9) return false;
+  return impWordScore(line, IMP_COMPANY_WORDS) > 0 || impIsTitlecaseLine(line);
+}
+function impIsLocationSegment(seg){
+  if(!seg) return false;
+  if(/^(remote|remoto|remota|home office|hibrido|híbrido|hybrid|presencial)$/i.test(seg)) return true;
+  var words = seg.split(/\s+/).length;
+  if(words <= 5 && /^[A-ZÀ-Ú][\wÀ-ú' .-]+,\s*([A-Z]{2}|Brazil|Brasil|Portugal|Argentina|Chile|Colombia|México|Mexico|Spain|España|United States|USA)$/.test(seg)) return true;
+  if(words <= 3 && /^[A-ZÀ-Ú][\wÀ-ú' .-]+\s[A-Z]{2}$/.test(seg) &&
+     impWordScore(seg, IMP_COMPANY_WORDS) === 0) return true; /* "Sorocaba SP" */
+  /* city name wrapped mid-way: "Araçoiaba da" + next line "Serra, SP" */
+  if(words <= 4 && impIsLocationLine(seg) && /\b(da|de|do|das|dos)$/i.test(seg)) return true;
+  return false;
+}
+/* Split the text that shares the date line into company / role / location.
+   Segments are separated by "|" (or "•" from column gaps); a trailing
+   "– Cidade, UF" also counts as the location. */
+function impAnalyzeHeaderRest(rest){
+  var location = "";
+  var segments = String(rest||"").split(/\s*[|•·]\s*/)
+    .map(function(s){ return s.trim(); }).filter(Boolean)
+    .filter(function(seg){
+      if(impIsLocationSegment(seg)){ if(!location) location = seg; return false; }
+      return true;
+    });
+  if(segments.length){
+    var last = segments[segments.length-1];
+    var dashParts = last.split(/\s+[–—-]\s+/);
+    if(dashParts.length >= 2 && impIsLocationSegment(dashParts[dashParts.length-1])){
+      if(!location) location = dashParts[dashParts.length-1];
+      segments[segments.length-1] = dashParts.slice(0,-1).join(" – ");
+    } else {
+      /* "EMPRESA-Sorocaba SP" / "Empresa - Sorocaba, SP" glued suffix */
+      var glued = last.match(/^(.+?)[\s]*[-–—]\s*([A-ZÀ-Ú][\wÀ-ú' ]+?)(?:,\s*|\s+)([A-Z]{2})$/);
+      if(glued && glued[2].split(/\s+/).length <= 3){
+        if(!location) location = glued[2].trim() + ", " + glued[3];
+        segments[segments.length-1] = glued[1].trim();
+      }
+    }
+    segments = segments.filter(Boolean);
+  }
+  var role = "", company = "";
+  if(segments.length >= 2){
+    var roleIdx = -1;
+    segments.forEach(function(seg, i){
+      if(roleIdx === -1 && impWordScore(seg, IMP_ROLE_WORDS) > 0 &&
+         impWordScore(seg, IMP_COMPANY_WORDS) === 0 &&
+         seg.split(/\s+/).length <= 7) roleIdx = i;
+    });
+    if(roleIdx !== -1 && segments.length === 2){
+      role = segments[roleIdx];
+      company = segments[1-roleIdx];
+    } else {
+      company = segments.join(" – ");
+    }
+  } else if(segments.length === 1){
+    var seg = segments[0];
+    if(/^[a-zà-ú]/.test(seg) && impWordScore(seg, IMP_ROLE_WORDS) > 0){
+      role = seg; /* "jul-2026-Atual- operadora de tratamento..." */
+    } else if(impWordScore(seg, IMP_ROLE_WORDS) > 0 &&
+              impWordScore(seg, IMP_COMPANY_WORDS) === 0 &&
+              seg.split(/\s+/).length <= 7 && impIsTitlecaseLine(seg)){
+      role = seg;
+    } else {
+      company = seg;
+    }
+  }
+  return {role:impFixSpacing(role), company:impFixSpacing(company),
+    location:impFixSpacing(location), text:segments.join(" – ")};
+}
 function impParseExperience(lines){
   var anchors = [];
   lines.forEach(function(line, idx){
     var range = impParseDateRange(line);
-    if(range && range.rest.length <= 90) anchors.push({idx:idx, range:range});
+    if(range && range.rest.length <= 110) anchors.push({idx:idx, range:range});
   });
   if(!anchors.length){
     var bullets = impJoinBullets(lines.filter(function(l){ return !impIsContactLine(l); }));
     return bullets.length ? [{id:uid(), role:"", company:"", location:"", start:"", end:"",
       current:false, bullets:bullets.join("\n")}] : [];
   }
-  /* header start for each job: walk back over up to 2 header-like lines
-     (company + role, in some order), skipping duration lines, plus an
-     optional location line. Stops at description text. */
   anchors.forEach(function(anchor, ai){
-    var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+    var info = impAnalyzeHeaderRest(anchor.range.rest);
+    anchor.info = info;
+    anchor.headerStart = anchor.idx;
+    anchor.headerLocation = info.location || "";
+    anchor.roleAbove = "";
+    anchor.companyAbove = "";
     var floor = ai === 0 ? -1 : anchors[ai-1].idx;
-    var maxHeader = anchor.range.rest ? 1 : 2;
-    anchor.headerLocation = "";
-    while(j > floor){
-      var line = lines[j];
-      if(impIsDurationLine(line)){ start = j; j--; continue; }
-      /* A location line right above the dates (BR layout: role / company /
-         city, UF / period) belongs to this job; a location further up is
-         the previous job's, so only take it as the first line collected. */
-      if(collected === 0 && !anchor.headerLocation && impIsLocationLine(line) &&
-         impHeaderLike(line) && (line.indexOf(",") !== -1 || line.indexOf("/") !== -1)){
-        anchor.headerLocation = line; start = j; j--; continue;
+    if(!info.text){
+      /* LinkedIn layout: company + role on the lines above a bare date
+         line (plus an optional location line right above the dates). */
+      var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+      while(j > floor){
+        var line = lines[j];
+        if(impIsDurationLine(line)){ start = j; j--; continue; }
+        if(collected === 0 && !anchor.headerLocation && impIsLocationLine(line) &&
+           impHeaderLike(line) && (line.indexOf(",") !== -1 || line.indexOf("/") !== -1)){
+          anchor.headerLocation = line; start = j; j--; continue;
+        }
+        if(collected < 2 && impHeaderLike(line)){ start = j; collected++; j--; continue; }
+        break;
       }
-      if(collected < maxHeader && impHeaderLike(line)){ start = j; collected++; j--; continue; }
-      break;
+      if(anchor.headerLocation && collected === 0) anchor.headerLocation = "";
+      anchor.headerStart = start;
+    } else if(info.role && !info.company){
+      /* Role shares the date line; the company is the line above it.
+         Only a company-looking line qualifies, never a previous bullet. */
+      var k = anchor.idx - 1;
+      if(k > floor && impIsDurationLine(lines[k])) k--;
+      if(k > floor && impLooksLikeCompanyLine(lines[k])){
+        var above = impAnalyzeHeaderRest(lines[k]);
+        anchor.companyAbove = above.company || lines[k];
+        if(!anchor.headerLocation && above.location)
+          anchor.headerLocation = above.location;
+        anchor.headerStart = k;
+      }
+    } else {
+      /* Company shares the date line (BR layout): the role is normally
+         the next line. Only when the next line is not role-like may a
+         short role line sit above the company line. */
+      var next = lines[anchor.idx + 1] || "";
+      if(!impLooksLikeRoleLine(next) && !impIsLocationSegment(next)){
+        var m = anchor.idx - 1;
+        if(m > floor && lines[m].length <= 50 && impLooksLikeRoleLine(lines[m]) &&
+           impIsTitlecaseLine(lines[m])){
+          anchor.roleAbove = lines[m];
+          anchor.headerStart = m;
+        }
+      }
     }
-    if(anchor.headerLocation && collected === 0 && !anchor.range.rest){
-      anchor.headerLocation = ""; /* it was the company/role line after all */
-    }
-    anchor.headerStart = start;
   });
   var jobs = [];
   anchors.forEach(function(anchor, ai){
+    var info = anchor.info;
     var location = anchor.headerLocation || "";
-    var headerLines = lines.slice(anchor.headerStart, anchor.idx)
-      .filter(function(l){ return !impIsDurationLine(l) && l !== location; });
-    if(anchor.range.rest) headerLines.push(anchor.range.rest);
+    var role = info.role || anchor.roleAbove || "";
+    var company = info.company || anchor.companyAbove || "";
+    if(!info.text){
+      var headerLines = lines.slice(anchor.headerStart, anchor.idx)
+        .filter(function(l){ return !impIsDurationLine(l) && l !== location; });
+      var prevCompany = jobs.length ? jobs[jobs.length-1].company : "";
+      var rc = impSplitRoleCompany(headerLines, prevCompany);
+      role = rc.role; company = rc.company;
+    }
     var descEnd = ai + 1 < anchors.length ? anchors[ai+1].headerStart : lines.length;
     var desc = lines.slice(anchor.idx + 1, descEnd)
       .filter(function(l){ return !impIsContactLine(l); });
-    if(desc.length && desc[0].length <= 55 && /:$/.test(desc[0])) desc.shift();
-    if(!location && desc.length >= 1 && impIsLocationLine(desc[0]) &&
-       (desc[0].indexOf(",") !== -1 || desc.length > 1)){
-      location = desc.shift();
+    /* Consume the header lines that follow the date line: an optional
+       location (possibly wrapped, or combined "Cidade, UF — Cargo") and
+       the role line. Everything after that is bullets. */
+    for(var guard = 0; guard < 4 && desc.length; guard++){
+      var first = desc[0];
+      if(first.length <= 55 && /:$/.test(first)){ desc.shift(); continue; }
+      var combined = first.match(/^(.+?,\s*[A-Z]{2})\s*[|–—-]\s*(.+)$/);
+      if(combined && impIsLocationSegment(combined[1]) &&
+         impLooksLikeRoleLine(combined[2])){
+        if(!location || !/,\s*[A-Z]{2}$/.test(location)) location = combined[1];
+        if(!role) role = combined[2];
+        desc.shift(); continue;
+      }
+      if(location && !/,\s*[A-Z]{2}$/.test(location) && impIsLocationSegment(first)){
+        location = location + " " + first; /* wrapped city name */
+        desc.shift(); continue;
+      }
+      if(!role && impLooksLikeRoleLine(first) &&
+         (desc.length > 1 || company)){
+        role = first; desc.shift(); continue;
+      }
+      if(!location && desc.length > 1 &&
+         (impIsLocationSegment(first) ||
+          (impIsLocationLine(first) && first.indexOf(",") !== -1))){
+        location = first; desc.shift(); continue;
+      }
+      break;
     }
-    if(desc.length && desc[0].length <= 55 && /:$/.test(desc[0])) desc.shift();
-    var prevCompany = jobs.length ? jobs[jobs.length-1].company : "";
-    var rc = impSplitRoleCompany(headerLines, prevCompany);
     jobs.push({
-      id: uid(), role: rc.role, company: rc.company, location: location,
+      id: uid(), role: impFixSpacing(role), company: impFixSpacing(company),
+      location: impFixSpacing(location),
       start: anchor.range.start, end: anchor.range.current ? "" : anchor.range.end,
       current: anchor.range.current,
       bullets: impJoinBullets(desc).join("\n")
@@ -1951,47 +2145,97 @@ function impParseEducation(lines){
     return out;
   }
   anchors.forEach(function(anchor, ai){
-    var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+    anchor.info = impAnalyzeHeaderRest(anchor.range.rest);
+    anchor.headerStart = anchor.idx;
     var floor = ai === 0 ? -1 : anchors[ai-1].idx;
-    var maxHeader = 2;
-    while(j > floor && collected < maxHeader && impHeaderLike(lines[j])){
-      start = j; collected++; j--;
+    if(!anchor.info.text){
+      /* LinkedIn layout: school + degree above a bare date line. */
+      var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+      while(j > floor && collected < 2 && impHeaderLike(lines[j])){
+        start = j; collected++; j--;
+      }
+      anchor.headerStart = start;
+    } else if(impWordScore(anchor.info.text, IMP_DEGREE_WORDS) >
+              impWordScore(anchor.info.text, IMP_SCHOOL_WORDS)){
+      /* Degree shares the date line; the school may sit right above it.
+         Only a school-looking line qualifies, never the previous degree. */
+      var k = anchor.idx - 1;
+      if(k > floor && impHeaderLike(lines[k]) &&
+         (impWordScore(lines[k], IMP_SCHOOL_WORDS) > 0 || impIsTitlecaseLine(lines[k])) &&
+         impWordScore(lines[k], IMP_DEGREE_WORDS) === 0){
+        anchor.schoolAbove = lines[k];
+        anchor.headerStart = k;
+      }
     }
-    anchor.headerStart = start;
+    /* Otherwise the institution shares the date line (BR layout) and the
+       degree is the next line: nothing is borrowed from the block above. */
   });
   var entries = [];
   anchors.forEach(function(anchor, ai){
-    var candidates = lines.slice(anchor.headerStart, anchor.idx);
-    if(anchor.range.rest) candidates.push(anchor.range.rest);
+    var info = anchor.info;
+    var school = "", degree = "", location = info.location || "";
     var descEnd = ai + 1 < anchors.length ? anchors[ai+1].headerStart : lines.length;
-    var details = impJoinParagraph(lines.slice(anchor.idx + 1, descEnd)
-      .filter(function(l){ return !impIsContactLine(l); }));
-    var school = "", degreeParts = [];
-    if(candidates.length === 1){
-      if(impWordScore(candidates[0], IMP_SCHOOL_WORDS) >
-         impWordScore(candidates[0], IMP_DEGREE_WORDS)) school = candidates[0];
-      else degreeParts.push(candidates[0]);
-    } else if(candidates.length >= 2){
-      var schoolIdx = 0, best = -Infinity;
-      candidates.forEach(function(c, ci){
-        var score = impWordScore(c, IMP_SCHOOL_WORDS) * 2 - impWordScore(c, IMP_DEGREE_WORDS);
-        if(score > best){ best = score; schoolIdx = ci; }
-      });
-      candidates.forEach(function(c, ci){
-        if(ci === schoolIdx) school = c; else degreeParts.push(c);
-      });
+    var desc = lines.slice(anchor.idx + 1, descEnd)
+      .filter(function(l){ return !impIsContactLine(l); });
+    if(!info.text){
+      var candidates = lines.slice(anchor.headerStart, anchor.idx);
+      if(candidates.length === 1){
+        if(impWordScore(candidates[0], IMP_SCHOOL_WORDS) >
+           impWordScore(candidates[0], IMP_DEGREE_WORDS)) school = candidates[0];
+        else degree = candidates[0];
+      } else if(candidates.length >= 2){
+        var schoolIdx = 0, best = -Infinity;
+        candidates.forEach(function(c, ci){
+          var score = impWordScore(c, IMP_SCHOOL_WORDS) * 2 - impWordScore(c, IMP_DEGREE_WORDS);
+          if(score > best){ best = score; schoolIdx = ci; }
+        });
+        var degreeParts = [];
+        candidates.forEach(function(c, ci){
+          if(ci === schoolIdx) school = c; else degreeParts.push(c);
+        });
+        degree = degreeParts.join(" ");
+      }
+    } else if(impWordScore(info.text, IMP_DEGREE_WORDS) >
+              impWordScore(info.text, IMP_SCHOOL_WORDS)){
+      degree = info.text;
+      school = anchor.schoolAbove || "";
+      if(!school && desc.length && impHeaderLike(desc[0]) &&
+         impWordScore(desc[0], IMP_SCHOOL_WORDS) > 0){
+        school = desc.shift();
+      }
+    } else {
+      school = info.text;
+      /* Degree on the line right after the institution line. */
+      if(desc.length && desc[0].length <= 75 && !impIsBullet(desc[0]) &&
+         !/[.!?;]$/.test(desc[0]) &&
+         (impWordScore(desc[0], IMP_DEGREE_WORDS) > 0 ||
+          impIsTitlecaseLine(desc[0]) || impHeaderLike(desc[0]))){
+        degree = desc.shift();
+      }
     }
     entries.push({
-      id: uid(), degree: impFixSpacing(degreeParts.join(" ")), school: impFixSpacing(school),
-      location: "", start: anchor.range.start,
-      end: anchor.range.current ? "" : anchor.range.end, details: details
+      id: uid(), degree: impFixSpacing(degree), school: impFixSpacing(school),
+      location: impFixSpacing(location), start: anchor.range.start,
+      end: anchor.range.current ? "" : anchor.range.end,
+      details: impJoinParagraph(desc)
     });
   });
   return entries;
 }
 function impParseSkills(lines){
   var skills = [], seen = {};
-  impJoinItems(lines).forEach(function(item){
+  /* Each original line is one competence (BR layout lists them one per
+     line or in columns); only true wraps merge: lowercase continuation,
+     open parenthesis, or a short "Padrão (POP)" style tail. */
+  var merged = [];
+  lines.forEach(function(line){
+    var prev = merged[merged.length-1];
+    if(prev && /^[A-ZÀ-Ú][\wÀ-ú]*\s*\([A-Z]{2,}[^)]*\)$/.test(line.trim()) &&
+       !/\(/.test(prev)){
+      merged[merged.length-1] = prev + " " + line.trim();
+    } else merged.push(line);
+  });
+  impJoinItems(merged).forEach(function(item){
     item.split(/[,;•·|]/).forEach(function(part){
       var s = impFixSpacing(part.replace(/^[-–—]\s+/,""));
       var key = impNorm(s);
@@ -2151,19 +2395,28 @@ function parseResumeText(text){
     var prevSeg = segments[mainIdx-1];
     if(prevSeg.type !== "pre"){
       var tail = prevSeg.lines;
+      /* The name is the candidate closest to the end of the sidebar tail
+         (headline + location after it); earlier name-looking lines are
+         usually the last certification or skill. */
+      var bestIdx = -1, bestAfter = Infinity;
       for(var i = Math.max(0, tail.length - 6); i < tail.length; i++){
         var after = tail.slice(i+1);
         if(after.length > 4) continue;
         if(!impIsNameLine(tail[i])) continue;
         if(/fundamentals|certified|associate|administrator|badge|expert|professional|practitioner/i.test(tail[i])) continue;
+        if(IMP_CERT_VENDOR_RE.test(tail[i])) continue;
         var looksHeader = after.some(function(l){
           return l.indexOf("|") !== -1 || impWordScore(l, IMP_ROLE_WORDS) > 0 || impIsLocationLine(l);
         });
-        if(looksHeader || after.length === 0){
-          headerLines = tail.slice(i);
-          prevSeg.lines = tail.slice(0, i);
-          break;
+        if(looksHeader && after.length >= 1 && after.length < bestAfter){
+          bestIdx = i; bestAfter = after.length;
+        } else if(after.length === 0 && bestIdx === -1 && !impIsLocationLine(tail[i])){
+          bestIdx = i; /* fallback only; a later headline candidate wins */
         }
+      }
+      if(bestIdx !== -1){
+        headerLines = tail.slice(bestIdx);
+        prevSeg.lines = tail.slice(0, bestIdx);
       }
     }
   }
@@ -2197,6 +2450,21 @@ function parseResumeText(text){
       return impIsLocationLine(l) && !impIsContactLine(l);
     })[0];
     if(locLine) data.personal.location = impFixSpacing(locLine);
+  }
+  if(!data.personal.location){
+    /* BR header: "Cidade, UF • (15) 99758 - 7238 • email • linkedin..."
+       The city is one segment of the contact line. */
+    var contactish = headerLines.concat(preLines).concat(contactLines)
+      .filter(function(l){ return /[@•·]/.test(l) || impIsContactLine(l); });
+    for(var ci = 0; ci < contactish.length && !data.personal.location; ci++){
+      var segs = contactish[ci].split(/\s*[•·|]\s*/);
+      for(var si = 0; si < segs.length; si++){
+        if(impIsLocationSegment(segs[si].trim())){
+          data.personal.location = impFixSpacing(segs[si].trim());
+          break;
+        }
+      }
+    }
   }
 
   var summaryLines = segLines("summary");
