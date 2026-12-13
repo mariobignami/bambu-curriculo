@@ -228,7 +228,7 @@ footer .spacer{flex:1}
 <div class="toolbar">
   <button class="btn" id="btnExample" type="button"></button>
   <button class="btn" id="btnImport" type="button"></button>
-  <input type="file" id="fileImport" class="hidden" accept=".pdf,.docx,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json">
+  <input type="file" id="fileImport" class="hidden" accept=".pdf,.docx,.txt,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/json">
   <span class="saved" id="savedAt"></span>
   <div style="flex:1"></div>
   <button class="btn" id="btnLetter" type="button"></button>
@@ -348,9 +348,9 @@ pt:{
  close:"Fechar", cancel:"Cancelar", apply:"Aplicar ao currículo",
  importTitle:"Importar currículo", importSub:"Lemos o arquivo aqui no navegador e preenchemos o que der. Confira tudo antes de aplicar, nada é enviado para servidor.",
  detected:"O que encontramos", extractedText:"Texto extraído (você pode editar)",
- importNote:"O texto completo entra como uma experiência para você reorganizar nos campos certos.",
- importFail:"Não consegui ler esse arquivo. Tente um PDF ou Word (.docx) com texto selecionável.",
- jsonImported:"Backup importado.", exampleLoaded:"Exemplo carregado. Edite à vontade ou crie uma versão nova.",
+ importNote:"Ao aplicar, criamos uma nova versão só com os dados importados, sem misturar com a versão atual. Se editar o texto, a lista acima atualiza na hora.",
+ importFail:"Não consegui ler esse arquivo. Tente um PDF, Word (.docx) ou texto (.txt) com texto selecionável.",
+ jsonImported:"Backup importado.", importDone:"Currículo importado como nova versão.", exampleLoaded:"Exemplo carregado. Edite à vontade ou crie uma versão nova.",
  downloaded:"Download pronto.", addedSkill:"Adicionado às habilidades.",
  namePh:"Seu nome", titlePh:"Ex.: Analista de Suporte Sênior", emailPh:"voce@email.com", sitePh:"seusite.com.br", linkedinPh:"linkedin.com/in/voce", githubPh:"github.com/voce",
  exName:"Ana Beatriz Souza", exTitle:"Analista de Suporte Técnico Sênior",
@@ -445,9 +445,9 @@ en:{
  close:"Close", cancel:"Cancel", apply:"Apply to resume",
  importTitle:"Import resume", importSub:"We read the file right here in the browser and fill in what we can. Review everything before applying; nothing is sent to a server.",
  detected:"What we found", extractedText:"Extracted text (you can edit it)",
- importNote:"The full text goes in as one experience entry so you can reorganize it into the right fields.",
- importFail:"Could not read that file. Try a PDF or Word (.docx) with selectable text.",
- jsonImported:"Backup imported.", exampleLoaded:"Example loaded. Edit freely or create a new version.",
+ importNote:"Applying creates a new version with only the imported data, nothing mixed in from the current version. Edit the text and the list above updates instantly.",
+ importFail:"Could not read that file. Try a PDF, Word (.docx) or text (.txt) file with selectable text.",
+ jsonImported:"Backup imported.", importDone:"Resume imported as a new version.", exampleLoaded:"Example loaded. Edit freely or create a new version.",
  downloaded:"Download ready.", addedSkill:"Added to skills.",
  namePh:"Your name", titlePh:"E.g.: Senior Support Analyst", emailPh:"you@email.com", sitePh:"yoursite.com", linkedinPh:"linkedin.com/in/you", githubPh:"github.com/you",
  exName:"Ana Beatriz Souza", exTitle:"Senior IT Support Analyst",
@@ -542,9 +542,9 @@ es:{
  close:"Cerrar", cancel:"Cancelar", apply:"Aplicar al currículum",
  importTitle:"Importar currículum", importSub:"Leemos el archivo aquí en el navegador y completamos lo que se pueda. Revisa todo antes de aplicar; nada se envía a un servidor.",
  detected:"Lo que encontramos", extractedText:"Texto extraído (puedes editarlo)",
- importNote:"El texto completo entra como una experiencia para que lo reorganices en los campos correctos.",
- importFail:"No pude leer ese archivo. Prueba un PDF o Word (.docx) con texto seleccionable.",
- jsonImported:"Copia importada.", exampleLoaded:"Ejemplo cargado. Edita libremente o crea una versión nueva.",
+ importNote:"Al aplicar, creamos una versión nueva solo con los datos importados, sin mezclar con la versión actual. Si editas el texto, la lista de arriba se actualiza al instante.",
+ importFail:"No pude leer ese archivo. Prueba un PDF, Word (.docx) o texto (.txt) con texto seleccionable.",
+ jsonImported:"Copia importada.", importDone:"Currículum importado como versión nueva.", exampleLoaded:"Ejemplo cargado. Edita libremente o crea una versión nueva.",
  downloaded:"Descarga lista.", addedSkill:"Añadido a las habilidades.",
  namePh:"Tu nombre", titlePh:"Ej.: Analista de Soporte Senior", emailPh:"tu@email.com", sitePh:"tusitio.com", linkedinPh:"linkedin.com/in/tu", githubPh:"github.com/tu",
  exName:"Ana Beatriz Souza", exTitle:"Analista de Soporte Técnico Senior",
@@ -1468,6 +1468,13 @@ function openLetter(){
 }
 
 /* ================= import ================= */
+/* Structured resume importer: reads PDF/DOCX/TXT text in the browser and
+   rebuilds personal data, summary, experience, education, skills, languages,
+   certifications and projects. Understands the LinkedIn PDF layout (sidebar
+   first: contact / top skills / languages / certifications, then name,
+   headline, summary, experience, education) and the common Brazilian layout
+   (name on top, Resumo, Experiência Profissional, Formação Acadêmica...),
+   in Portuguese, English and Spanish. */
 function extractFromPdf(file){
   return file.arrayBuffer().then(function(buf){
     if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -1481,15 +1488,32 @@ function extractFromPdf(file){
         chain = chain.then(function(){ return pdf.getPage(n); })
           .then(function(page){ return page.getTextContent(); })
           .then(function(tc){
-            var lines = [], cur = "", lastY = null;
+            /* Keep the item order (sidebar block comes before the main
+               column in LinkedIn PDFs); group fragments into lines by Y,
+               ordering fragments inside a line by X. */
+            var lines = [], frags = [], lastY = null;
+            function flush(){
+              if(!frags.length) return;
+              frags.sort(function(a,b){ return a.x - b.x; });
+              var line = "";
+              frags.forEach(function(f){
+                if(!line) line = f.s;
+                else if(/\s$/.test(line) || /^[\s,.;:!?%)\]]/.test(f.s)) line += f.s;
+                else line += " " + f.s;
+              });
+              if(line.trim()) lines.push(line.replace(/\s+/g," ").trim());
+              frags = [];
+            }
             tc.items.forEach(function(it){
+              if(!it.str || !it.str.trim()){ if(it.hasEOL) flush(); return; }
               var yPos = Math.round(it.transform[5]);
-              if(lastY !== null && Math.abs(yPos-lastY) > 2){ lines.push(cur.trim()); cur = ""; }
-              cur += it.str + " ";
+              if(lastY !== null && Math.abs(yPos-lastY) > 2) flush();
+              frags.push({x: it.transform[4], s: it.str});
               lastY = yPos;
+              if(it.hasEOL) flush();
             });
-            if(cur.trim()) lines.push(cur.trim());
-            pages.push(lines.filter(Boolean).join("\n"));
+            flush();
+            pages.push(lines.join("\n"));
           });
       })(i);
     }
@@ -1497,7 +1521,9 @@ function extractFromPdf(file){
   });
 }
 function extractFromDocx(file){
-  return JSZip.loadAsync(file).then(function(zip){
+  return file.arrayBuffer().then(function(buf){
+    return JSZip.loadAsync(buf);
+  }).then(function(zip){
     var f = zip.file("word/document.xml");
     if(!f) throw new Error("no document.xml");
     return f.async("string");
@@ -1505,60 +1531,695 @@ function extractFromDocx(file){
     var doc = new DOMParser().parseFromString(xml, "text/xml");
     var paras = doc.getElementsByTagName("w:p"), out = [];
     for(var i=0;i<paras.length;i++){
-      var texts = paras[i].getElementsByTagName("w:t"), line = "";
-      for(var j=0;j<texts.length;j++) line += texts[j].textContent;
-      if(line.trim()) out.push(line.trim());
+      var nodes = paras[i].getElementsByTagName("*"), line = "";
+      for(var j=0;j<nodes.length;j++){
+        var tag = nodes[j].tagName;
+        if(tag === "w:t") line += nodes[j].textContent;
+        else if(tag === "w:tab" || tag === "w:br") line += " ";
+      }
+      if(line.trim()) out.push(line.replace(/\s+/g," ").trim());
     }
     return out.join("\n");
   });
 }
-function detectFields(text){
-  var found = {};
-  var email = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-  if(email) found.email = email[0];
-  var phone = text.match(/(\+?\d{1,3}[\s.-]?)?(\(?\d{2,3}\)?[\s.-]?)?\d{4,5}[\s.-]\d{4}/);
-  if(phone) found.phone = phone[0].trim();
-  var linkedin = text.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i);
-  if(linkedin) found.linkedin = linkedin[0];
-  var github = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9\-_]+/i);
-  if(github) found.github = github[0];
-  var lines = text.split("\n").map(function(x){return x.trim();}).filter(Boolean);
-  for(var i=0;i<Math.min(lines.length,5);i++){
-    var words = lines[i].split(/\s+/);
-    if(words.length>=2 && words.length<=5 && !/@|\d{4}/.test(lines[i]) && lines[i].length<60){
-      found.name = lines[i]; break;
+
+/* ---------- text cleanup ---------- */
+function impNorm(s){
+  return String(s||"").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/\s+/g," ").trim();
+}
+function impCleanLines(text){
+  return String(text||"").replace(/\f/g,"\n").split(/\r?\n/)
+    .map(function(l){ return l.replace(/\s+/g," ").trim(); })
+    .filter(function(l){
+      if(!l) return false;
+      if(/^(page|pagina|página|pág\.?|pag\.?)\s*\d+\s*(of|de|\/)\s*\d+$/i.test(l)) return false;
+      if(/^\d+\s*\/\s*\d+$/.test(l)) return false;
+      return true;
+    });
+}
+function impFixSpacing(s){
+  return String(s||"")
+    .replace(/\s+/g," ")
+    .replace(/\s+([,.;:!?%])/g,"$1")
+    .replace(/([a-zà-ú])\.([A-ZÀ-Ú])/g,"$1. $2")
+    .trim();
+}
+var IMP_HEADINGS = {
+  "contact":"contact","contato":"contact","contacto":"contact","contact info":"contact",
+  "contact information":"contact","informacoes de contato":"contact","dados pessoais":"contact",
+  "informacion de contacto":"contact","dados de contato":"contact",
+  "top skills":"skills","principais competencias":"skills","aptitudes principales":"skills",
+  "skills":"skills","habilidades":"skills","competencias":"skills","competencias tecnicas":"skills",
+  "habilidades tecnicas":"skills","conhecimentos":"skills","tecnologias":"skills","tech stack":"skills",
+  "ferramentas":"skills","aptitudes":"skills","conocimientos":"skills","habilidades e competencias":"skills",
+  "languages":"languages","idiomas":"languages","linguas":"languages","idiomas e linguas":"languages",
+  "certifications":"certs","certificacoes":"certs","certificaciones":"certs",
+  "licenses & certifications":"certs","licencas e certificacoes":"certs",
+  "cursos e certificacoes":"certs","cursos complementares":"certs","cursos":"certs",
+  "summary":"summary","resumo":"summary","resumo profissional":"summary","resumen":"summary",
+  "resumen profesional":"summary","about":"summary","sobre":"summary","perfil":"summary",
+  "perfil profissional":"summary","objetivo":"summary","objetivo profissional":"summary",
+  "extracto":"summary","acerca de":"summary","resumo de qualificacoes":"summary","qualificacoes":"summary",
+  "experience":"experience","experiencia":"experience","experiencia profissional":"experience",
+  "experiencia profesional":"experience","work experience":"experience",
+  "professional experience":"experience","historico profissional":"experience",
+  "trajetoria profissional":"experience","experiencias profissionais":"experience",
+  "education":"education","formacao":"education","formacao academica":"education",
+  "educacao":"education","educacion":"education","escolaridade":"education",
+  "academic background":"education","formacao academica e cursos":"education",
+  "projects":"projects","projetos":"projects","proyectos":"projects","projetos pessoais":"projects",
+  "links":"links","perfis":"links",
+  "honors & awards":"other","honors and awards":"other","premios":"other","premiacoes":"other",
+  "publications":"other","publicacoes":"other","volunteering":"other","voluntariado":"other",
+  "interests":"other","interesses":"other","hobbies":"other","referencias":"other",
+  "references":"other","atividades complementares":"other","informacoes adicionais":"other",
+  "additional information":"other","patents":"other","patentes":"other","test scores":"other",
+  "organizations":"other","organizacoes":"other","causas":"other","courses":"certs"
+};
+function impHeadingType(line){
+  if(line.length > 48) return null;
+  var key = impNorm(line).replace(/[:：.\-]+$/,"").trim();
+  return IMP_HEADINGS[key] || null;
+}
+
+/* ---------- dates (PT / EN / ES) ---------- */
+var IMP_MONTHS = {jan:1,ene:1,fev:2,feb:2,mar:3,abr:4,apr:4,mai:5,may:5,jun:6,
+  jul:7,ago:8,aug:8,set:9,sep:9,out:10,oct:10,nov:11,dez:12,dec:12,dic:12};
+var IMP_MONTH_RE = "(?:jan(?:uary|eiro)?|ene(?:ro)?|fev(?:ereiro)?|feb(?:ruary)?|mar(?:ço|co|ch|zo)?|abr(?:il)?|apr(?:il)?|mai(?:o)?|may|jun(?:ho|e|io)?|jul(?:ho|y|io)?|ago(?:sto)?|aug(?:ust)?|set(?:embro)?|sep(?:t(?:ember)?|tiembre)?|out(?:ubro)?|oct(?:ober|ubre)?|nov(?:embro|ember|iembre)?|dez(?:embro)?|dec(?:ember)?|dic(?:iembre)?)";
+var IMP_DATE_TOKEN = "(?:(" + IMP_MONTH_RE + ")\\.?[\\s\\/](?:de\\s+)?(\\d{4})|(\\d{1,2})\\/(\\d{4})|(\\d{4})-(\\d{1,2})\\b|(\\d{4}))";
+var IMP_RANGE_RE = new RegExp(IMP_DATE_TOKEN +
+  "\\s*(?:-|–|—|\\ba\\b|\\bto\\b|\\bate\\b|\\bhasta\\b)\\s*" +
+  "(?:(present|presente|atual|current|actualidad|hoje|o momento|now|currente)|" + IMP_DATE_TOKEN + ")", "i");
+function impTokenToYM(monthName, year, mm, yyyy, yyyy2, mm2, yearOnly, isEnd){
+  var y, m;
+  if(monthName){ m = IMP_MONTHS[impNorm(monthName).slice(0,3)]; y = parseInt(year,10); }
+  else if(mm){ m = parseInt(mm,10); y = parseInt(yyyy,10); }
+  else if(yyyy2){ y = parseInt(yyyy2,10); m = parseInt(mm2,10); }
+  else { y = parseInt(yearOnly,10); m = isEnd ? 12 : 1; }
+  if(!y || y < 1950 || y > 2100 || !m || m < 1 || m > 12) return null;
+  return y + "-" + (m < 10 ? "0" : "") + m;
+}
+/* Returns {start, end, current, rest} or null. rest = line minus the range
+   and minus a trailing "(2 years 6 months)" style duration. */
+function impParseDateRange(line){
+  var m = IMP_RANGE_RE.exec(line);
+  if(!m) return null;
+  var start = impTokenToYM(m[1],m[2],m[3],m[4],m[5],m[6],m[7],false);
+  if(!start) return null;
+  var current = !!m[8], end = "";
+  if(!current){
+    end = impTokenToYM(m[9],m[10],m[11],m[12],m[13],m[14],m[15],true);
+    if(!end) return null;
+  }
+  var rest = (line.slice(0, m.index) + " " + line.slice(m.index + m[0].length))
+    .replace(/\(\s*\d+\s*(years?|anos?|anos|año|años)?[^)]*\)/gi," ")
+    .replace(/\(\s*\)/g," ")
+    .replace(/^[\s·•|,\-–—()]+|[\s·•|,\-–—()]+$/g,"")
+    .replace(/\s+/g," ").trim();
+  return {start:start, end:end, current:current, rest:rest};
+}
+function impIsDurationLine(line){
+  return /^\d+\s*(years?|anos?|años?|año)\b/i.test(line) ||
+    /^\d+\s*(months?|meses|mês|mes)\b/i.test(line) ||
+    /^\(\s*\d+\s*(years?|anos?|años?|months?|meses)/i.test(line);
+}
+
+/* ---------- line classifiers ---------- */
+var IMP_ROLE_WORDS = ["analista","analyst","engenheiro","engineer","desenvolvedor","developer",
+  "gerente","manager","coordenador","coordinator","especialista","specialist","assistente","assistant",
+  "tecnico","technician","consultor","consultant","arquiteto","architect","administrador","administrator",
+  "estagiario","intern","designer","suporte","support","vendedor","salesperson","vendas","auxiliar",
+  "lider","lead","senior","junior","pleno","devops","sre","programador","programmer","cientista",
+  "scientist","diretor","director","supervisor","operador","operator","atendente","professor","teacher",
+  "enfermeiro","nurse","medico","advogado","contador","accountant","soldier","soldado","internship",
+  "trainee","aprendiz","product owner","scrum master","tech lead","head","chief","executivo","executive",
+  "representante","representative","promotor","estoquista","caixa","recepcionista","secretaria",
+  "motorista","driver","entregador","mecanico","eletricista","pedreiro","pintor","cozinheiro","garcom"];
+var IMP_COMPANY_WORDS = ["ltda","s.a","s/a","inc","ltd","eireli","eirelle","corp","company","empresa",
+  "grupo","group","tecnologia","tecnologias","sistemas","solutions","solucoes","consultoria","banco",
+  "bank","industrias","industria","comercio","servicos","services","digital","labs","software"];
+var IMP_SCHOOL_WORDS = ["universidade","university","faculdade","instituto","institute","escola","school",
+  "college","senai","senac","fatec","centro universitario","fundacao","academia","academy","puc","usp",
+  "unicamp","unesp","etec","colegio"];
+var IMP_DEGREE_WORDS = ["bacharel","bacharelado","tecnologo","licenciatura","mba","pos-graduacao",
+  "pos graduacao","mestrado","doutorado","graduacao","ensino medio","ensino fundamental","tecnico em",
+  "degree","bachelor","master","phd","doctorate","associate","analise e desenvolvimento","sistemas de informacao",
+  "ciencia da computacao","engenharia","administracao","curso","formacao em","especializacao","master in",
+  "web design","webmaster","computer","sistemas","redes de computadores","gestao","contabeis","direito",
+  "medicina","enfermagem","psicologia","pedagogia","marketing","publicidade","jornalismo"];
+function impWordScore(line, words){
+  var n = " " + impNorm(line) + " ", score = 0;
+  words.forEach(function(w){ if(n.indexOf(w) !== -1) score++; });
+  return score;
+}
+function impIsBullet(line){ return /^[•▪◦·*\-–—]\s+/.test(line); }
+function impStripBullet(line){ return line.replace(/^[•▪◦·*\-–—]\s+/,"").trim(); }
+function impIsNameLine(line){
+  if(!line || line.length > 55 || /[@\d|/\\]/.test(line)) return false;
+  var words = line.split(/\s+/);
+  if(words.length < 2 || words.length > 6) return false;
+  var cap = 0;
+  words.forEach(function(w){
+    if(/^[A-ZÀ-Ú]/.test(w) || /^(de|da|do|das|dos|e|y|del|la)$/i.test(w)) cap++;
+  });
+  return cap === words.length && impWordScore(line, IMP_COMPANY_WORDS) === 0;
+}
+function impIsLocationLine(line){
+  if(!line || line.length > 55 || impIsBullet(line)) return false;
+  if(/^(remote|remoto|remota|home office|hibrido|híbrido|hybrid|presencial)$/i.test(line)) return true;
+  if(/^[A-ZÀ-Ú][\wÀ-ú' .-]+,\s*([A-Z]{2}|Brazil|Brasil|Portugal|Argentina|Chile|Colombia|México|Mexico|Spain|España|United States|USA)$/.test(line)) return true;
+  if(/^[A-ZÀ-Ú][\wÀ-ú' .-]+[\/-]\s*[A-Z]{2}$/.test(line)) return true;
+  if(/\b(Brazil|Brasil|Portugal)\b/.test(line) && line.split(/\s+/).length <= 5) return true;
+  var words = line.split(/\s+/);
+  if(words.length > 4) return false;
+  return words.every(function(w){
+    return /^[A-ZÀ-Ú]/.test(w) || /^(de|da|do|das|dos|e|y|del|la|and|of)$/i.test(w);
+  }) && impWordScore(line, IMP_ROLE_WORDS) === 0;
+}
+function impIsContactLine(line){
+  return /@/.test(line) || /linkedin\.com|github\.com/i.test(line) ||
+    /^\(?(mobile|celular|phone|telefone|tel|whatsapp)\)?[:\s]/i.test(line) ||
+    /^\+?[\d\s().-]{8,}$/.test(line) ||
+    /^(www\.)?[a-z0-9-]+\.(com\.br|com|io|dev|me|net|org|site|app)(\/\S*)?$/i.test(line) ||
+    /^\((linkedin|github|website|site|portfolio|portfólio)\)$/i.test(line);
+}
+function impHeaderLike(line){
+  if(!line || line.length > 78 || impIsBullet(line) || impIsContactLine(line)) return false;
+  if(/^[a-zà-ú]/.test(line)) return false;
+  if(/[.!?;,]$/.test(line) &&
+     !/\b(ltda|s\.a|inc|ltd|eireli|me|epp)\.?$/i.test(line)) return false;
+  return true;
+}
+
+/* Join wrapped lines into bullet items: a bullet marker starts a new item;
+   wrapped continuation lines (long previous line, lowercase start, trailing
+   comma/hyphen, unbalanced parenthesis) merge into the current item. */
+function impJoinBullets(lines){
+  var bullets = [], cur = null, prevRaw = "";
+  lines.forEach(function(raw){
+    var line = raw.trim();
+    if(!line) return;
+    if(impIsBullet(line)){
+      if(cur) bullets.push(cur);
+      cur = impStripBullet(line);
+    } else if(cur === null){
+      cur = line;
+    } else {
+      var openParens = (cur.match(/\(/g)||[]).length - (cur.match(/\)/g)||[]).length;
+      var continuation = openParens > 0 ||
+        /[,;:]$/.test(prevRaw) ||
+        /\b(and|e|ou|or|com|with|de|da|do|para|to|of|the|em|no|na|por|by|a|o|as|os|um|uma)$/i.test(prevRaw) ||
+        /^[a-zà-ú]/.test(line) ||
+        (prevRaw.length >= 48 && !/[.!?]$/.test(prevRaw)) ||
+        (prevRaw.length >= 48 && /^[a-zà-ú]/.test(line));
+      if(continuation){
+        cur = /-$/.test(prevRaw) && /^[a-zà-ú]/.test(line) ? cur + line : cur + " " + line;
+      } else {
+        bullets.push(cur);
+        cur = line;
+      }
+    }
+    prevRaw = line;
+  });
+  if(cur) bullets.push(cur);
+  return bullets.map(function(b){ return impFixSpacing(impStripBullet(b)); })
+    .filter(function(b){ return b.length > 1; });
+}
+function impJoinParagraph(lines){
+  return impFixSpacing(lines.map(function(l){ return impStripBullet(l); }).join(" "));
+}
+/* Join items that wrap across lines (skills, certifications): continuation
+   when the line ends with a comma/hyphen, has an open parenthesis, or the
+   next line starts lowercase or with "(". */
+function impJoinItems(lines){
+  var items = [], cur = null;
+  lines.forEach(function(raw){
+    var line = impStripBullet(raw.trim());
+    if(!line) return;
+    if(cur === null){ cur = line; return; }
+    var openParens = (cur.match(/\(/g)||[]).length - (cur.match(/\)/g)||[]).length;
+    if(openParens > 0 || /[,\-–]$/.test(cur) || /^[a-zà-ú(]/.test(line)){
+      cur = /-$/.test(cur) && /^[a-zà-ú]/.test(line) ? cur + line : cur + " " + line;
+    } else {
+      items.push(cur);
+      cur = line;
+    }
+  });
+  if(cur) items.push(cur);
+  return items.map(impFixSpacing).filter(Boolean);
+}
+
+/* ---------- contact extraction ---------- */
+function impFormatPhone(raw){
+  var digits = String(raw).replace(/\D/g,"");
+  if(digits.length === 13 && digits.indexOf("55") === 0)
+    return "+55 (" + digits.slice(2,4) + ") " + digits.slice(4,9) + "-" + digits.slice(9);
+  if(digits.length === 12 && digits.indexOf("55") === 0)
+    return "+55 (" + digits.slice(2,4) + ") " + digits.slice(4,8) + "-" + digits.slice(8);
+  if(digits.length === 11)
+    return "(" + digits.slice(0,2) + ") " + digits.slice(2,7) + "-" + digits.slice(7);
+  if(digits.length === 10)
+    return "(" + digits.slice(0,2) + ") " + digits.slice(2,6) + "-" + digits.slice(6);
+  return String(raw).replace(/\s+/g," ").trim();
+}
+function impExtractContact(allText, priorityLines, personal){
+  var email = allText.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if(email) personal.email = email[0].toLowerCase();
+  var linkedin = allText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i);
+  if(linkedin)
+    personal.linkedin = "linkedin.com/in/" +
+      linkedin[0].replace(/.*linkedin\.com\/in\//i,"").replace(/\/+$/,"");
+  var github = allText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9\-_]+/i);
+  if(github)
+    personal.github = "github.com/" +
+      github[0].replace(/.*github\.com\//i,"").replace(/\/+$/,"");
+  var phonePatterns = [
+    /\+55[\s.-]?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]\d{4}/,
+    /\(\d{2}\)\s?9?\d{4}[\s.-]\d{4}/,
+    /\b\d{2}\s9\d{4}[\s.-]\d{4}\b/,
+    /\b\d{2}\s\d{4}[\s.-]\d{4}\b/,
+    /\+\d{1,3}[\s.-]\d{2,3}[\s.-]\d{4,5}[\s.-]\d{4}/
+  ];
+  var scopes = [priorityLines.join("\n"), allText];
+  for(var s = 0; s < scopes.length && !personal.phone; s++){
+    for(var i = 0; i < phonePatterns.length; i++){
+      var m = scopes[s].match(phonePatterns[i]);
+      if(m){ personal.phone = impFormatPhone(m[0]); break; }
+    }
+    if(!personal.phone){
+      /* bare digit run, e.g. LinkedIn "15997597599 (Mobile)" */
+      var bare = scopes[s].match(/\b(\d{10,13})\b\s*\(?(mobile|celular|whatsapp|phone|telefone)\)?/i) ||
+        (s === 0 ? scopes[s].match(/^\s*(\d{10,13})\s*$/m) : null);
+      if(bare) personal.phone = impFormatPhone(bare[1]);
     }
   }
-  return found;
+  if(!personal.website){
+    var site = priorityLines.join("\n").match(
+      /(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*\.(?:com\.br|com|io|dev|me|site|app)(?:\/[^\s]*)?/i);
+    if(site && !/linkedin|github|gmail|hotmail|outlook|yahoo/i.test(site[0]))
+      personal.website = site[0].replace(/^https?:\/\//i,"").replace(/^www\./i,"").replace(/[.,;]+$/,"");
+  }
+}
+
+/* ---------- section parsers ---------- */
+function impSplitRoleCompany(headerLines, prevCompany){
+  var role = "", company = "";
+  var lines = headerLines.filter(function(l){ return l && !impIsDurationLine(l); });
+  if(lines.length === 1){
+    var line = lines[0];
+    var atSplit = line.split(/\s+(?:at|na|no|em)\s+/i);
+    var dashSplit = line.split(/\s+[—–]\s+|\s+-\s+/);
+    var pipeSplit = line.split(/\s+\|\s+/);
+    if(atSplit.length === 2 && impWordScore(atSplit[0], IMP_ROLE_WORDS) > 0){
+      role = atSplit[0]; company = atSplit[1];
+    } else if(dashSplit.length === 2){
+      var a = impWordScore(dashSplit[0], IMP_ROLE_WORDS) - impWordScore(dashSplit[0], IMP_COMPANY_WORDS);
+      var b = impWordScore(dashSplit[1], IMP_ROLE_WORDS) - impWordScore(dashSplit[1], IMP_COMPANY_WORDS);
+      if(b > a){ role = dashSplit[1]; company = dashSplit[0]; }
+      else { role = dashSplit[0]; company = dashSplit[1]; }
+    } else if(pipeSplit.length === 2 &&
+        (impWordScore(pipeSplit[0], IMP_COMPANY_WORDS) > 0) !==
+        (impWordScore(pipeSplit[1], IMP_COMPANY_WORDS) > 0)){
+      if(impWordScore(pipeSplit[0], IMP_COMPANY_WORDS) > 0){ company = pipeSplit[0]; role = pipeSplit[1]; }
+      else { role = pipeSplit[0]; company = pipeSplit[1]; }
+    } else if(impWordScore(line, IMP_ROLE_WORDS) > 0 || prevCompany){
+      role = line; company = prevCompany || "";
+    } else {
+      company = line;
+    }
+  } else if(lines.length >= 2){
+    var first = lines[0], second = lines.slice(1).join(" — ");
+    var s1 = impWordScore(first, IMP_ROLE_WORDS) - impWordScore(first, IMP_COMPANY_WORDS) * 2;
+    var s2 = impWordScore(second, IMP_ROLE_WORDS) - impWordScore(second, IMP_COMPANY_WORDS) * 2;
+    if(s1 > s2){ role = first; company = second; }
+    else { company = first; role = second; } /* LinkedIn order / tie */
+  }
+  return {role: impFixSpacing(role), company: impFixSpacing(company)};
+}
+function impParseExperience(lines){
+  var anchors = [];
+  lines.forEach(function(line, idx){
+    var range = impParseDateRange(line);
+    if(range && range.rest.length <= 90) anchors.push({idx:idx, range:range});
+  });
+  if(!anchors.length){
+    var bullets = impJoinBullets(lines.filter(function(l){ return !impIsContactLine(l); }));
+    return bullets.length ? [{id:uid(), role:"", company:"", location:"", start:"", end:"",
+      current:false, bullets:bullets.join("\n")}] : [];
+  }
+  /* header start for each job: walk back over up to 2 header-like lines
+     (company + role, in some order), skipping duration lines, plus an
+     optional location line. Stops at description text. */
+  anchors.forEach(function(anchor, ai){
+    var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+    var floor = ai === 0 ? -1 : anchors[ai-1].idx;
+    var maxHeader = anchor.range.rest ? 1 : 2;
+    anchor.headerLocation = "";
+    while(j > floor){
+      var line = lines[j];
+      if(impIsDurationLine(line)){ start = j; j--; continue; }
+      /* A location line right above the dates (BR layout: role / company /
+         city, UF / period) belongs to this job; a location further up is
+         the previous job's, so only take it as the first line collected. */
+      if(collected === 0 && !anchor.headerLocation && impIsLocationLine(line) &&
+         impHeaderLike(line) && (line.indexOf(",") !== -1 || line.indexOf("/") !== -1)){
+        anchor.headerLocation = line; start = j; j--; continue;
+      }
+      if(collected < maxHeader && impHeaderLike(line)){ start = j; collected++; j--; continue; }
+      break;
+    }
+    if(anchor.headerLocation && collected === 0 && !anchor.range.rest){
+      anchor.headerLocation = ""; /* it was the company/role line after all */
+    }
+    anchor.headerStart = start;
+  });
+  var jobs = [];
+  anchors.forEach(function(anchor, ai){
+    var location = anchor.headerLocation || "";
+    var headerLines = lines.slice(anchor.headerStart, anchor.idx)
+      .filter(function(l){ return !impIsDurationLine(l) && l !== location; });
+    if(anchor.range.rest) headerLines.push(anchor.range.rest);
+    var descEnd = ai + 1 < anchors.length ? anchors[ai+1].headerStart : lines.length;
+    var desc = lines.slice(anchor.idx + 1, descEnd)
+      .filter(function(l){ return !impIsContactLine(l); });
+    if(desc.length && desc[0].length <= 55 && /:$/.test(desc[0])) desc.shift();
+    if(!location && desc.length >= 1 && impIsLocationLine(desc[0]) &&
+       (desc[0].indexOf(",") !== -1 || desc.length > 1)){
+      location = desc.shift();
+    }
+    if(desc.length && desc[0].length <= 55 && /:$/.test(desc[0])) desc.shift();
+    var prevCompany = jobs.length ? jobs[jobs.length-1].company : "";
+    var rc = impSplitRoleCompany(headerLines, prevCompany);
+    jobs.push({
+      id: uid(), role: rc.role, company: rc.company, location: location,
+      start: anchor.range.start, end: anchor.range.current ? "" : anchor.range.end,
+      current: anchor.range.current,
+      bullets: impJoinBullets(desc).join("\n")
+    });
+  });
+  return jobs;
+}
+function impParseEducation(lines){
+  var anchors = [];
+  lines.forEach(function(line, idx){
+    var range = impParseDateRange(line);
+    if(range && range.rest.length <= 110) anchors.push({idx:idx, range:range});
+  });
+  if(!anchors.length){
+    var items = impJoinItems(lines.filter(function(l){ return !impIsContactLine(l); }));
+    var out = [];
+    for(var i = 0; i < items.length; i += 2){
+      var a = items[i], b = items[i+1] || "";
+      var aSchool = impWordScore(a, IMP_SCHOOL_WORDS) - impWordScore(a, IMP_DEGREE_WORDS);
+      var bSchool = impWordScore(b, IMP_SCHOOL_WORDS) - impWordScore(b, IMP_DEGREE_WORDS);
+      out.push({id:uid(), degree: b && aSchool > bSchool ? b : a,
+        school: b ? (aSchool > bSchool ? a : b) : "", location:"", start:"", end:"", details:""});
+    }
+    return out;
+  }
+  anchors.forEach(function(anchor, ai){
+    var start = anchor.idx, collected = 0, j = anchor.idx - 1;
+    var floor = ai === 0 ? -1 : anchors[ai-1].idx;
+    var maxHeader = 2;
+    while(j > floor && collected < maxHeader && impHeaderLike(lines[j])){
+      start = j; collected++; j--;
+    }
+    anchor.headerStart = start;
+  });
+  var entries = [];
+  anchors.forEach(function(anchor, ai){
+    var candidates = lines.slice(anchor.headerStart, anchor.idx);
+    if(anchor.range.rest) candidates.push(anchor.range.rest);
+    var descEnd = ai + 1 < anchors.length ? anchors[ai+1].headerStart : lines.length;
+    var details = impJoinParagraph(lines.slice(anchor.idx + 1, descEnd)
+      .filter(function(l){ return !impIsContactLine(l); }));
+    var school = "", degreeParts = [];
+    if(candidates.length === 1){
+      if(impWordScore(candidates[0], IMP_SCHOOL_WORDS) >
+         impWordScore(candidates[0], IMP_DEGREE_WORDS)) school = candidates[0];
+      else degreeParts.push(candidates[0]);
+    } else if(candidates.length >= 2){
+      var schoolIdx = 0, best = -Infinity;
+      candidates.forEach(function(c, ci){
+        var score = impWordScore(c, IMP_SCHOOL_WORDS) * 2 - impWordScore(c, IMP_DEGREE_WORDS);
+        if(score > best){ best = score; schoolIdx = ci; }
+      });
+      candidates.forEach(function(c, ci){
+        if(ci === schoolIdx) school = c; else degreeParts.push(c);
+      });
+    }
+    entries.push({
+      id: uid(), degree: impFixSpacing(degreeParts.join(" ")), school: impFixSpacing(school),
+      location: "", start: anchor.range.start,
+      end: anchor.range.current ? "" : anchor.range.end, details: details
+    });
+  });
+  return entries;
+}
+function impParseSkills(lines){
+  var skills = [], seen = {};
+  impJoinItems(lines).forEach(function(item){
+    item.split(/[,;•·|]/).forEach(function(part){
+      var s = impFixSpacing(part.replace(/^[-–—]\s+/,""));
+      var key = impNorm(s);
+      if(s.length >= 2 && s.length <= 60 && !seen[key] && !impIsContactLine(s)){
+        seen[key] = true; skills.push(s);
+      }
+    });
+  });
+  return skills;
+}
+function impLanguageLevel(text){
+  var n = impNorm(text);
+  if(/native|nativo|bilingual|bilingue|lengua materna/.test(n)) return 4;
+  if(/full professional|fluente|fluent|fluido|profesional completo/.test(n)) return 3;
+  if(/professional working|avancado|advanced|avanzado|profissional/.test(n)) return 2;
+  if(/limited working|intermediario|intermediate|intermedio/.test(n)) return 1;
+  if(/elementary|basico|basic|elemental|iniciante/.test(n)) return 0;
+  return 2;
+}
+function impParseLanguages(lines){
+  var out = [];
+  impJoinItems(lines).forEach(function(item){
+    item.split(/\s*[,;]\s*/).forEach(function(part){
+      var m = part.match(/^(.+?)\s*(?:\(([^)]+)\)|[-–—:]\s*(.+))?$/);
+      if(!m) return;
+      var name = impFixSpacing(m[1]);
+      if(!name || name.length > 35 || /\d/.test(name)) return;
+      out.push({id:uid(), name:name, level:impLanguageLevel(m[2] || m[3] || "")});
+    });
+  });
+  return out;
+}
+function impParseCerts(lines){
+  return impJoinItems(lines.filter(function(l){ return !impIsContactLine(l); }))
+    .map(function(item){
+      var year = "", issuer = "", name = item;
+      var ym = name.match(/[\s(\-–—]((?:19|20)\d{2})\)?\s*$/);
+      if(ym){ year = ym[1]; name = name.slice(0, ym.index).replace(/[\s\-–—(]+$/,""); }
+      var split = name.split(/\s+—\s+/);
+      if(split.length === 2 && split[1].length <= 40){ name = split[0]; issuer = split[1]; }
+      return {id:uid(), name:impFixSpacing(name), issuer:impFixSpacing(issuer), year:year};
+    })
+    .filter(function(c){ return c.name.length > 1; });
+}
+function impParseProjects(lines){
+  var projects = [], cur = null;
+  lines.forEach(function(line){
+    if(impIsContactLine(line) && !/github\.com/i.test(line)) return;
+    var linkMatch = line.match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:\/\S*)?/i);
+    var isName = line.length <= 60 && !impIsBullet(line) &&
+      !/[.!?;,]$/.test(line) && !/^[a-zà-ú]/.test(line);
+    if(isName && (!cur || (cur.descLines.length &&
+        /[.!?]$/.test(cur.descLines[cur.descLines.length-1])))){
+      cur = {id:uid(), name:impFixSpacing(line), link:"", descLines:[]};
+      projects.push(cur);
+    } else if(cur){
+      if(linkMatch && line.length <= 80 && !cur.link) cur.link = linkMatch[0];
+      else cur.descLines.push(line);
+    } else {
+      cur = {id:uid(), name:impFixSpacing(line), link:"", descLines:[]};
+      projects.push(cur);
+    }
+  });
+  return projects.map(function(p){
+    return {id:p.id, name:p.name, link:p.link, desc:impJoinParagraph(p.descLines)};
+  });
+}
+
+/* ---------- main parser ---------- */
+function impMergeSplitLines(lines){
+  var out = [];
+  lines.forEach(function(line){
+    var prev = out[out.length-1];
+    var prevOpen = prev ? (prev.match(/\(/g)||[]).length - (prev.match(/\)/g)||[]).length : 0;
+    var splitDate = prev && (
+      (prevOpen > 0 && /\d{4}/.test(prev)) ||
+      new RegExp("-\\s*" + IMP_MONTH_RE + "$", "i").test(prev) ||
+      /\(\s*\d{4}\s*-$/.test(prev));
+    if(splitDate) out[out.length-1] = prev + " " + line;
+    else out.push(line);
+  });
+  return out;
+}
+function parseResumeText(text){
+  var lines = impMergeSplitLines(impCleanLines(text));
+  var data = blankData();
+  data.experience = []; data.education = [];
+  /* segment by section headings */
+  var segments = [{type:"pre", lines:[]}];
+  lines.forEach(function(line){
+    var type = impHeadingType(line);
+    if(type) segments.push({type:type, lines:[]});
+    else segments[segments.length-1].lines.push(line);
+  });
+  function segLines(type){
+    var out = [];
+    segments.forEach(function(s){ if(s.type === type) out = out.concat(s.lines); });
+    return out;
+  }
+  /* Header block (name / headline / location). In the LinkedIn layout it sits
+     between the sidebar sections and Summary/Experience, so it lands at the
+     tail of the last sidebar segment; peel it off from there. */
+  var headerLines = [];
+  var mainIdx = segments.findIndex(function(s){
+    return s.type === "summary" || s.type === "experience" || s.type === "education";
+  });
+  if(mainIdx > 0){
+    var prevSeg = segments[mainIdx-1];
+    if(prevSeg.type !== "pre"){
+      var tail = prevSeg.lines;
+      for(var i = Math.max(0, tail.length - 6); i < tail.length; i++){
+        var after = tail.slice(i+1);
+        if(after.length > 4) continue;
+        if(!impIsNameLine(tail[i])) continue;
+        if(/fundamentals|certified|associate|administrator|badge|expert|professional|practitioner/i.test(tail[i])) continue;
+        var looksHeader = after.some(function(l){
+          return l.indexOf("|") !== -1 || impWordScore(l, IMP_ROLE_WORDS) > 0 || impIsLocationLine(l);
+        });
+        if(looksHeader || after.length === 0){
+          headerLines = tail.slice(i);
+          prevSeg.lines = tail.slice(0, i);
+          break;
+        }
+      }
+    }
+  }
+  var preLines = segLines("pre");
+  if(!headerLines.length && preLines.length) headerLines = preLines.slice();
+  var contactLines = segLines("contact");
+  impExtractContact(lines.join("\n"),
+    contactLines.concat(headerLines).concat(preLines), data.personal);
+
+  /* name / title / location from the header block */
+  var rest = headerLines.filter(function(l){ return !impIsContactLine(l); });
+  var summaryFromHeader = [];
+  rest = rest.filter(function(l){
+    if(l.length > 110){ summaryFromHeader.push(l); return false; }
+    return true;
+  });
+  if(rest.length && impIsNameLine(rest[0])){
+    data.personal.name = impFixSpacing(rest.shift());
+  } else if(rest.length && rest[0].length <= 55 && !impIsLocationLine(rest[0])){
+    data.personal.name = impFixSpacing(rest.shift());
+  }
+  if(rest.length && impIsLocationLine(rest[rest.length-1]) && rest.length > 1){
+    data.personal.location = impFixSpacing(rest.pop());
+  } else if(rest.length === 1 && impIsLocationLine(rest[0]) &&
+      impWordScore(rest[0], IMP_ROLE_WORDS) === 0 && rest[0].indexOf("|") === -1){
+    data.personal.location = impFixSpacing(rest.pop());
+  }
+  if(rest.length) data.personal.title = impFixSpacing(rest.join(" "));
+  if(!data.personal.location){
+    var locLine = contactLines.filter(function(l){
+      return impIsLocationLine(l) && !impIsContactLine(l);
+    })[0];
+    if(locLine) data.personal.location = impFixSpacing(locLine);
+  }
+
+  var summaryLines = segLines("summary");
+  data.summary = summaryLines.length ? impJoinParagraph(summaryLines)
+    : impJoinParagraph(summaryFromHeader);
+  data.experience = impParseExperience(segLines("experience"));
+  data.education = impParseEducation(segLines("education"));
+  data.skills = impParseSkills(segLines("skills"));
+  data.languages = impParseLanguages(segLines("languages"));
+  data.certifications = impParseCerts(segLines("certs"));
+  data.projects = impParseProjects(segLines("projects"));
+  var linkLines = segLines("links");
+  linkLines.forEach(function(line){
+    var m = line.match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:\/\S*)?/i);
+    if(m && !/linkedin\.com|github\.com/i.test(m[0]))
+      data.links.push({id:uid(), label:impFixSpacing(line.replace(m[0],"").replace(/[:\-–—]+$/,"")),
+        url:m[0].replace(/^https?:\/\//i,"")});
+  });
+  if(!data.experience.length)
+    data.experience = [{id:uid(), role:"", company:"", location:"", start:"", end:"",
+      current:false, bullets:""}];
+  if(!data.education.length)
+    data.education = [{id:uid(), degree:"", school:"", location:"", start:"", end:"", details:""}];
+  return data;
+}
+function impDetectedRows(data){
+  var p = data.personal, rows = [];
+  function row(label, value){ if(value) rows.push([label, value]); }
+  row(t("fName"), p.name);
+  row(t("fTitle"), p.title);
+  row(t("fEmail"), p.email);
+  row(t("fPhone"), p.phone);
+  row(t("fLocation"), p.location);
+  row(t("fLinkedin"), p.linkedin);
+  row(t("fGithub"), p.github);
+  function count(label, n){ if(n) rows.push([label, String(n)]); }
+  count(t("secExperience"), data.experience.filter(function(j){ return j.role || j.company; }).length);
+  count(t("secEducation"), data.education.filter(function(e){ return e.degree || e.school; }).length);
+  count(t("secSkills"), data.skills.length);
+  count(t("secLanguages"), data.languages.length);
+  count(t("secCerts"), data.certifications.length);
+  count(t("secProjects"), data.projects.length);
+  return rows.map(function(r){
+    return "<div><strong>" + esc(r[0]) + ":</strong> " + esc(r[1]) + "</div>";
+  }).join("");
 }
 function openImportReview(text){
-  var found = detectFields(text);
-  var rows = Object.keys(found).map(function(k){
-    return "<div><strong>"+esc(t("f"+k.charAt(0).toUpperCase()+k.slice(1)) || k)+":</strong> "+esc(found[k])+"</div>";
-  }).join("");
+  var parsed = parseResumeText(text);
   openModal(
     '<h3>'+esc(t("importTitle"))+'</h3><p class="sub">'+esc(t("importSub"))+'</p>' +
-    (rows ? '<div class="detected"><strong>'+esc(t("detected"))+'</strong>'+rows+'</div>' : '') +
+    '<div class="detected"><strong>'+esc(t("detected"))+'</strong><div id="impDetected">' +
+    impDetectedRows(parsed) + '</div></div>' +
     '<div class="field"><label class="f">'+esc(t("extractedText"))+'</label>' +
     '<textarea id="importText">'+esc(text)+'</textarea>' +
     '<div class="sub">'+esc(t("importNote"))+'</div></div>' +
     '<div class="row"><button type="button" class="btn" id="impCancel">'+esc(t("cancel"))+'</button>' +
     '<button type="button" class="btn primary" id="impApply">'+esc(t("apply"))+'</button></div>'
   );
+  var area = document.getElementById("importText");
+  area.addEventListener("input", function(){
+    document.getElementById("impDetected").innerHTML =
+      impDetectedRows(parseResumeText(area.value));
+  });
   document.getElementById("impCancel").addEventListener("click", closeModal);
   document.getElementById("impApply").addEventListener("click", function(){
-    var edited = document.getElementById("importText").value;
-    var f2 = detectFields(edited), d = D();
-    ["name","email","phone","linkedin","github"].forEach(function(k){
-      if(f2[k]) d.personal[k] = f2[k];
-    });
-    var lines = edited.split("\n").map(function(x){return x.trim();}).filter(Boolean);
-    var longLines = lines.filter(function(l){ return l.length > 90; });
-    if(longLines.length && !d.summary.trim()) d.summary = longLines[0];
-    d.experience = [{id:uid(), role:"", company:"", location:"", start:"", end:"", current:false,
-      bullets: lines.filter(function(l){ return l !== f2.name; }).join("\n")}];
+    var data = parseResumeText(area.value);
+    if(!data.personal.name && !data.experience.some(function(j){ return j.role || j.company; })){
+      toast(t("importFail")); return;
+    }
+    /* A brand-new version with only the imported data: nothing from the
+       example or the previous version is carried over except the design. */
+    data.design = JSON.parse(JSON.stringify(D().design));
+    var v = {id:uid(),
+      name: data.personal.name || (t("versionName")+" "+(store.versions.length+1)),
+      updated:Date.now(), data:data};
+    store.versions.push(v); store.activeId = v.id;
+    openCards.personal = true; openCards.summary = true; openCards.experience = true;
+    openCards.education = true; openCards.skills = true; openCards.languages = true;
+    openCards.certs = true;
     closeModal(); renderEditor(); refresh(); save(true);
-    document.getElementById("card-experience").scrollIntoView({behavior:"smooth"});
+    toast(t("importDone"));
+    var card = document.getElementById("card-personal");
+    if(card) card.scrollIntoView({behavior:"smooth"});
   });
 }
 function handleImportFile(file){
@@ -1578,13 +2239,15 @@ function handleImportFile(file){
     return;
   }
   var extractor = name.endsWith(".pdf") ? extractFromPdf(file) :
-    name.endsWith(".docx") ? extractFromDocx(file) : null;
+    name.endsWith(".docx") ? extractFromDocx(file) :
+    name.endsWith(".txt") ? file.text() : null;
   if(!extractor){ toast(t("importFail")); return; }
   extractor.then(function(text){
     if(!text || text.trim().length < 20) throw new Error("empty");
-    openImportReview(text.trim());
+    openImportReview(impCleanLines(text).join("\n"));
   }).catch(function(){ toast(t("importFail")); });
 }
+
 
 /* ================= versions ================= */
 function addVersion(data, name){
