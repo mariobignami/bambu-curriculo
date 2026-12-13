@@ -6,6 +6,10 @@
 <meta name="color-scheme" content="light dark">
 <title>BambuCurrículo — Currículo profissional grátis, sem marca d'água</title>
 <meta name="description" content="Monte seu currículo, veja a nota ATS, compare com a vaga e baixe em PDF, Word ou texto. Grátis, sem login, sem marca d'água, tudo no navegador.">
+<meta name="google-adsense-account" content="ca-pub-5726177251340565">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5726177251340565" crossorigin="anonymous"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-3XKNFJ2JWL"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-3XKNFJ2JWL');</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f241a'/%3E%3Cg stroke='%233fae6a' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M18 52V36'/%3E%3Cpath d='M18 30V14'/%3E%3C/g%3E%3Cpath d='M30 14h14l8 8v28H30z' fill='%23ffffff'/%3E%3Cpath d='M44 14v8h8' fill='%23cdbffb'/%3E%3Ccircle cx='41' cy='32' r='4.5' fill='%236d4fc2'/%3E%3Cpath d='M34 44c1.6-4 4-6 7-6s5.4 2 7 6z' fill='%236d4fc2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +32,7 @@
   --ok-bg:#173a26;--shadow:0 10px 30px rgba(0,0,0,.45)}
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;overflow-x:hidden;
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 button{font-family:inherit;cursor:pointer}
 input,textarea,select{font-family:inherit;font-size:14px;color:var(--ink)}
@@ -212,14 +216,34 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0
   background:var(--green-d);color:#eaf4ec;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;
   box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
-footer{max-width:1440px;margin:0 auto;padding:10px 18px 38px;color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wrap>*{min-width:0}
+.fam-badge{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.08);color:#cfe3d5;border-radius:999px;padding:7px 13px;font-size:13px;
+  font-weight:600;text-decoration:none;min-height:36px;white-space:nowrap}
+.fam-badge:hover{color:#fff;border-color:#3fae6a}
+.fam-badge svg{flex:none;color:#7ed6a3}
+.ad-slot{max-width:970px;margin:4px auto 0;padding:0 18px;text-align:center}
+.ad-slot ins{display:block;max-width:100%}
+.ad-slot ins[data-ad-status="unfilled"]{display:none!important}
+footer{max-width:1440px;margin:0 auto;padding:14px 18px 38px;color:var(--muted);font-size:13px}
+.foot-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 footer .spacer{flex:1}
+.fam{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.fam-title{margin:0;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--ink)}
+.fam-title svg{flex:none;color:var(--green)}
+.fam-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.fam-links a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
+  color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;
+  text-decoration:none;min-height:36px;max-width:100%}
+.fam-links a:hover{color:var(--green);border-color:var(--green)}
+.fam-links a.current{background:var(--green);border-color:var(--green);color:#fff}
+.fam-links a.current small{font-weight:600;opacity:.88}
 .hidden{display:none!important}
 @media print{
   /* The sheet padding is the page margin on every side, footer included,
      so the printer adds none of its own. */
   @page{margin:0}
-  header.top,.toolbar,.editorcol,.pvbar,footer{display:none!important}
+  header.top,.toolbar,.editorcol,.pvbar,.ad-slot,footer{display:none!important}
   body{background:#fff;padding-bottom:0}.wrap{display:block;padding:0}
   .previewcol{position:static;max-height:none;overflow:visible}
   .sheetwrap{background:#fff;padding:0;height:auto!important}
@@ -229,11 +253,6 @@ footer .spacer{flex:1}
   .cv li{break-inside:avoid;page-break-inside:avoid}
 }
 </style>
-<!-- Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-3XKNFJ2JWL"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-3XKNFJ2JWL');</script>
-<!-- Google AdSense -->
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5726177251340565" crossorigin="anonymous"></script>
 </head>
 <body>
 <header class="top">
@@ -245,6 +264,7 @@ footer .spacer{flex:1}
     </div>
   </div>
   <div class="spacer"></div>
+  <a class="fam-badge" href="https://mariobignami.github.io/" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22V8"/><path d="M12 8C12 5 9.5 3 6 3c0 3.5 2 5.5 6 5z"/><path d="M12 13c0-3 2.5-5 6-5 0 3.5-2 5.5-6 5z"/></svg><span data-i18n="familyBadge">Família Bambu</span></a>
   <nav class="langs" aria-label="Language">
     <button type="button" data-lang="pt">PT</button>
     <button type="button" data-lang="en">EN</button>
@@ -283,10 +303,34 @@ footer .spacer{flex:1}
     </div>
   </div>
 </main>
+<div class="ad-slot">
+  <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5726177251340565" data-ad-format="auto" data-full-width-responsive="true"></ins>
+  <script>(function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}})();</script>
+</div>
 <footer>
-  <span data-i18n="footPrivacy"></span>
-  <div class="spacer"></div>
-  <span>BambuCurrículo · PT / EN / ES</span>
+  <div class="foot-row">
+    <span data-i18n="footPrivacy"></span>
+    <div class="spacer"></div>
+    <span>BambuCurrículo · PT / EN / ES</span>
+  </div>
+  <nav class="fam" id="familyNav" aria-label="Família Bambu">
+    <p class="fam-title"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 22V8"/><path d="M12 8C12 5 9.5 3 6 3c0 3.5 2 5.5 6 5z"/><path d="M12 13c0-3 2.5-5 6-5 0 3.5-2 5.5-6 5z"/></svg><span data-i18n="familyTitle">Família Bambu</span></p>
+    <div class="fam-links">
+      <a href="https://mariobignami.github.io/" target="_blank" rel="noopener">Portal</a>
+      <a href="https://mariobignami.github.io/bambupdf/" target="_blank" rel="noopener">BambuPDF</a>
+      <a href="https://mariobignami.github.io/bambu-video/" target="_blank" rel="noopener">BambuVídeo</a>
+      <a href="https://mariobignami.github.io/bambu-audio/" target="_blank" rel="noopener">BambuÁudio</a>
+      <a href="https://mariobignami.github.io/bambu-foto/" target="_blank" rel="noopener">BambuFoto</a>
+      <a href="https://mariobignami.github.io/bambu-qr/" target="_blank" rel="noopener">BambuQR</a>
+      <a class="current" href="https://mariobignami.github.io/bambu-curriculo/" target="_blank" rel="noopener" aria-current="page">BambuCurrículo <small data-i18n="youAreHere">você está aqui</small></a>
+      <a href="https://mariobignami.github.io/bambu-calc/" target="_blank" rel="noopener">BambuCalc</a>
+      <a href="https://mariobignami.github.io/bambu-dev/" target="_blank" rel="noopener">BambuDev</a>
+      <a href="https://mariobignami.github.io/bambu-negocio/" target="_blank" rel="noopener">BambuNegócio</a>
+      <a href="https://mariobignami.github.io/bambu-texto/" target="_blank" rel="noopener">BambuTexto</a>
+      <a href="https://mariobignami.github.io/bambu-moeda/" target="_blank" rel="noopener">BambuMoeda</a>
+      <a href="https://mariobignami.github.io/fipefacil/" target="_blank" rel="noopener">FipeFácil</a>
+    </div>
+  </nav>
 </footer>
 <div class="overlay" id="overlay"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>
@@ -300,6 +344,7 @@ pt:{
  download:"Baixar", print:"Imprimir", preview:"Prévia", edit:"Editar", atsTab:"Nota ATS",
  savedAt:"Salvo às ", page:"página", pages:"páginas", pageBreak:"fim da página",
  footPrivacy:"Seus dados ficam só neste navegador. Nada é enviado para servidor, sem login e sem marca d'água.",
+ familyBadge:"Família Bambu", familyTitle:"Família Bambu", youAreHere:"você está aqui",
  expPdf:"PDF", expPdfHint:"Texto real e selecionável, pronto para ATS",
  expDocx:"Word (.docx)", expDocxHint:"Editável, para ajustar onde quiser",
  expTxt:"Texto puro (.txt)", expTxtHint:"Para colar em formulários de vagas",
@@ -397,6 +442,7 @@ en:{
  download:"Download", print:"Print", preview:"Preview", edit:"Edit", atsTab:"ATS score",
  savedAt:"Saved at ", page:"page", pages:"pages", pageBreak:"end of page",
  footPrivacy:"Your data stays in this browser only. Nothing is sent to a server, no login, no watermark.",
+ familyBadge:"Bambu Family", familyTitle:"Bambu Family", youAreHere:"you are here",
  expPdf:"PDF", expPdfHint:"Real selectable text, ATS-ready",
  expDocx:"Word (.docx)", expDocxHint:"Editable, tweak it anywhere",
  expTxt:"Plain text (.txt)", expTxtHint:"To paste into job application forms",
@@ -494,6 +540,7 @@ es:{
  download:"Descargar", print:"Imprimir", preview:"Vista previa", edit:"Editar", atsTab:"Nota ATS",
  savedAt:"Guardado a las ", page:"página", pages:"páginas", pageBreak:"fin de la página",
  footPrivacy:"Tus datos quedan solo en este navegador. Nada se envía a un servidor, sin login y sin marca de agua.",
+ familyBadge:"Familia Bambu", familyTitle:"Familia Bambu", youAreHere:"estás aquí",
  expPdf:"PDF", expPdfHint:"Texto real y seleccionable, listo para ATS",
  expDocx:"Word (.docx)", expDocxHint:"Editable, ajústalo donde quieras",
  expTxt:"Texto plano (.txt)", expTxtHint:"Para pegar en formularios de empleo",
@@ -2753,6 +2800,8 @@ function applyLang(newLang, remember){
     b.classList.toggle("on", b.getAttribute("data-lang") === lang);
   });
   $all("[data-i18n]").forEach(function(el){ el.textContent = t(el.getAttribute("data-i18n")); });
+  var famNav = document.getElementById("familyNav");
+  if(famNav) famNav.setAttribute("aria-label", t("familyTitle"));
   document.getElementById("btnExample").innerHTML = ICONS.spark + " " + esc(t("example"));
   document.getElementById("btnImport").innerHTML = ICONS.up2 + " " + esc(t("importBtn"));
   document.getElementById("btnLetter").innerHTML = ICONS.mail + " " + esc(t("letter"));
