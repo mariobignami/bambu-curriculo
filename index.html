@@ -1,0 +1,1842 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>BambuCurrículo — Currículo profissional grátis, sem marca d'água</title>
+<meta name="description" content="Monte seu currículo, veja a nota ATS, compare com a vaga e baixe em PDF, Word ou texto. Grátis, sem login, sem marca d'água, tudo no navegador.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f241a'/%3E%3Cg stroke='%233fae6a' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M18 52V36'/%3E%3Cpath d='M18 30V14'/%3E%3C/g%3E%3Cpath d='M30 14h14l8 8v28H30z' fill='%23ffffff'/%3E%3Cpath d='M44 14v8h8' fill='%23cdbffb'/%3E%3Ccircle cx='41' cy='32' r='4.5' fill='%236d4fc2'/%3E%3Cpath d='M34 44c1.6-4 4-6 7-6s5.4 2 7 6z' fill='%236d4fc2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --bg:#e9eee7; --panel:#ffffff; --panel2:#f4f7f2; --ink:#16211a; --muted:#5a6d61;
+  --line:#d5dfd5; --green:#178a4c; --green-d:#0f241a; --violet:#6d4fc2; --violet-soft:#efeaff;
+  --amber:#9a6a00; --amber-bg:#fdf3d7; --red:#b3261e; --red-bg:#fdeceb; --ok-bg:#dcf2e3;
+  --shadow:0 10px 30px rgba(15,36,26,.14); --radius:14px;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d1511;--panel:#16211a;--panel2:#1b2a21;--ink:#e8f0e9;--muted:#9db3a5;--line:#2a3d31;
+  --violet:#a78bfa;--violet-soft:#2a2145;--amber:#e6c15c;--amber-bg:#33290f;--red:#f2b8b5;--red-bg:#3a1714;
+  --ok-bg:#173a26;--shadow:0 10px 30px rgba(0,0,0,.45)}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:14px;color:var(--ink)}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+header.top{background:var(--green-d);color:#eaf4ec;padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;min-width:0}
+.logo svg{flex:none}
+.logo .name{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.logo .name b{color:#7ed6a3}
+.logo .tag{font-size:12.5px;color:#a9c4b2}
+.top .spacer{flex:1}
+.langs{display:flex;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:3px}
+.langs button{border:0;background:transparent;color:#cfe3d5;padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;min-height:36px}
+.langs button.on{background:#fff;color:var(--green-d)}
+.toolbar{position:sticky;top:0;z-index:40;background:var(--panel);border-bottom:1px solid var(--line);
+  padding:10px 18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink);border-radius:10px;padding:8px 13px;font-size:13.5px;font-weight:600;min-height:38px}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.violet{background:var(--violet);border-color:var(--violet);color:#fff}
+.btn.small{padding:5px 10px;min-height:34px;font-size:12.5px;border-radius:8px}
+.saved{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--shadow);min-width:260px;padding:6px;z-index:60;display:none}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:8px;
+  font-size:14px;font-weight:600;color:var(--ink);align-items:center;gap:10px;min-height:44px}
+.menu button:hover{background:var(--panel2)}
+.menu .hint{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.wrap{max-width:1440px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(380px,560px) 1fr;gap:20px;align-items:start}
+@media(max-width:1020px){.wrap{grid-template-columns:1fr}}
+.tabs{display:none;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px;font-weight:600;min-height:42px;color:var(--muted)}
+.tabs button.on{background:var(--green-d);color:#fff;border-color:var(--green-d)}
+@media(max-width:1020px){.tabs{display:flex}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px;overflow:hidden}
+.card>h2{margin:0;font-size:15px;display:flex;align-items:center;gap:9px;padding:14px 16px;cursor:pointer;user-select:none}
+.card>h2 .chev{margin-left:auto;color:var(--muted);transition:transform .2s;flex:none}
+.card.closed>h2 .chev{transform:rotate(-90deg)}
+.card.closed .body{display:none}
+.card .body{padding:2px 16px 16px}
+.card h2 .dot{width:26px;height:26px;border-radius:8px;background:var(--violet-soft);color:var(--violet);
+  display:inline-flex;align-items:center;justify-content:center;flex:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.field{margin-bottom:10px}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:9px;
+  padding:9px 11px;background:var(--panel);min-height:40px}
+.field textarea{resize:vertical;min-height:76px;line-height:1.5}
+.field .sub{font-size:12px;color:var(--muted);margin-top:3px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--panel2)}
+.item .itemhead{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.item .itemhead .t{font-weight:600;font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:8px;width:36px;height:36px;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.iconbtn:hover{color:var(--ink);border-color:var(--green)}
+.iconbtn.danger:hover{color:var(--red);border-color:var(--red)}
+.check{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;padding:8px 0;cursor:pointer;min-height:36px}
+.check input{width:18px;height:18px;accent-color:var(--green)}
+.addbtn{width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:10px;padding:11px;
+  font-weight:600;color:var(--green);min-height:44px}
+.addbtn:hover{border-color:var(--green);background:var(--ok-bg)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw.on{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--panel)}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);min-height:38px;white-space:nowrap}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.templates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:560px){.templates{grid-template-columns:repeat(2,1fr)}}
+.tpl{border:2px solid var(--line);border-radius:10px;background:#fff;padding:8px;cursor:pointer;text-align:left;min-height:44px}
+.tpl.on{border-color:var(--violet)}
+.tpl .mini{height:72px;overflow:hidden;color:#222}
+.tpl .mini .n{font-weight:700;font-size:9px;line-height:1.2}
+.tpl .mini .r{font-size:7px;color:#666}
+.tpl .mini .h{font-size:7px;font-weight:700;letter-spacing:.08em;margin-top:6px;border-bottom:1px solid #ddd;padding-bottom:2px}
+.tpl .mini .l{height:3px;background:#e3e3e3;border-radius:2px;margin-top:3px}
+.tpl .cap{font-size:12px;font-weight:600;color:var(--ink);margin-top:6px;text-align:center}
+.previewcol{position:sticky;top:66px;min-width:0}
+@media(max-width:1020px){.previewcol{position:static}}
+.pvbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.pvbar .pages{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.sheetwrap{background:#cfd8cd;border-radius:var(--radius);padding:22px 12px;overflow:hidden}
+@media(prefers-color-scheme:dark){.sheetwrap{background:#101a13}}
+.sheet{background:#fff;color:#1c1c1c;width:794px;margin:0 auto;box-shadow:0 6px 28px rgba(0,0,0,.25);
+  transform-origin:top center;position:relative}
+.sheet .pagebreak{position:absolute;left:0;right:0;border-top:2px dashed #e0a100;pointer-events:none;z-index:2}
+.sheet .pagebreak span{position:absolute;right:8px;top:-9px;background:#fdf3d7;color:#7a5b00;font-size:10px;
+  font-family:var(--mono);padding:1px 7px;border-radius:99px}
+.cv{padding:52px 56px;font-size:13.5px;line-height:1.5;min-height:1123px}
+.cv h1{margin:0;font-size:27px;line-height:1.15;letter-spacing:-.01em}
+.cv .role{font-size:15px;margin-top:3px;font-weight:600}
+.cv .contact{font-size:12px;color:#444;margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.cv section{margin-top:20px}
+.cv h2{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 9px;padding-bottom:5px}
+.cv .job{margin-bottom:14px}
+.cv .jobhead{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.cv .jobtitle{font-weight:700;font-size:14px}
+.cv .company{font-weight:500;color:#333}
+.cv .dates{font-size:12px;color:#555;white-space:nowrap}
+.cv ul{margin:5px 0 0;padding-left:17px}
+.cv li{margin:2.5px 0}
+.cv p{margin:0}
+.cv .skills{line-height:1.7}
+.cv .meta{font-size:12.5px;color:#444}
+.cv a{color:inherit;text-decoration:none}
+.cv.tpl-classic h1{font-family:"Source Serif 4",Georgia,serif}
+.cv.tpl-classic .head{text-align:center}
+.cv.tpl-classic .contact{justify-content:center}
+.cv.tpl-classic h2{border-bottom:1.5px solid #222;color:#222}
+.cv.tpl-modern .head{border-bottom:3px solid var(--cv-accent);padding-bottom:14px}
+.cv.tpl-modern .role{color:var(--cv-accent)}
+.cv.tpl-modern h2{color:var(--cv-accent);border-bottom:1px solid #e2e2e2}
+.cv.tpl-minimal h1{font-weight:600}
+.cv.tpl-minimal .role{color:#666;font-weight:500}
+.cv.tpl-minimal h2{color:#888;letter-spacing:.2em}
+.cv.tpl-exec .head{background:var(--cv-accent);color:#fff;margin:-52px -56px 0;padding:38px 56px 26px}
+.cv.tpl-exec .contact{color:rgba(255,255,255,.88)}
+.cv.tpl-exec .role{color:rgba(255,255,255,.92)}
+.cv.tpl-exec h2{color:var(--cv-accent);border-bottom:2px solid var(--cv-accent)}
+.cv.font-serif{font-family:"Source Serif 4",Georgia,serif}
+.cv.font-sans{font-family:"Public Sans","IBM Plex Sans",sans-serif}
+.cv.font-classic{font-family:Georgia,"Times New Roman",serif}
+.cv.size-s{font-size:12.5px}.cv.size-s h1{font-size:24px}
+.cv.size-l{font-size:14.5px}.cv.size-l h1{font-size:30px}
+.cv.dense{line-height:1.38}.cv.dense section{margin-top:14px}.cv.dense .job{margin-bottom:9px}
+.cv.airy{line-height:1.65}.cv.airy section{margin-top:26px}
+.scorewrap{display:flex;gap:16px;align-items:center;margin-bottom:6px}
+.ring{flex:none}
+.scorewrap .verdict{font-size:16px;font-weight:700}
+.scorewrap .vsub{font-size:13px;color:var(--muted)}
+.checkrow{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}
+.checkrow .ic{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.checkrow .ic.ok{background:var(--ok-bg);color:var(--green)}
+.checkrow .ic.warn{background:var(--amber-bg);color:var(--amber)}
+.checkrow .ic.bad{background:var(--red-bg);color:var(--red)}
+.checkrow .tx{flex:1;min-width:0}
+.checkrow .tx b{font-size:13.5px}
+.checkrow .tx p{margin:1px 0 0;font-size:12.5px;color:var(--muted)}
+.checkrow .pts{font-family:var(--mono);font-size:12px;color:var(--muted);flex:none;padding-top:3px}
+.checkrow button.fix{border:0;background:none;color:var(--violet);font-weight:600;font-size:12.5px;padding:4px 0;min-height:32px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12.5px;font-weight:600;border-radius:999px;padding:5px 11px;border:1px solid var(--line);background:var(--panel2)}
+.chip.have{background:var(--ok-bg);border-color:transparent;color:var(--green)}
+.chip.miss{background:var(--red-bg);border-color:transparent;color:var(--red);cursor:pointer;min-height:32px;font-family:inherit}
+.matchbar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:10px 0 4px}
+.matchbar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#3fae6a);border-radius:99px;transition:width .4s}
+.vrow{display:flex;align-items:center;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2);flex-wrap:wrap}
+.vrow.on{border-color:var(--violet);background:var(--violet-soft)}
+.vrow .vn{flex:1;min-width:120px}
+.vrow .vn b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow .vn span{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.overlay{position:fixed;inset:0;background:rgba(10,20,14,.55);z-index:100;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:var(--panel);width:min(700px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px}
+@media(min-width:700px){.overlay{align-items:center;padding:20px}.modal{border-radius:18px}}
+.modal h3{margin:0 0 6px;font-size:18px}
+.modal .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.modal textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;min-height:170px;background:var(--panel);line-height:1.55}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.detected{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;font-size:13.5px}
+.detected div{padding:2px 0;word-break:break-word}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--green-d);color:#eaf4ec;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;
+  box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+footer{max-width:1440px;margin:0 auto;padding:6px 18px 34px;color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+footer .spacer{flex:1}
+.hidden{display:none!important}
+@media print{
+  header.top,.toolbar,.editorcol,.pvbar,footer{display:none!important}
+  body{background:#fff}.wrap{display:block;padding:0}
+  .sheetwrap{background:#fff;padding:0}.sheet{box-shadow:none;transform:none!important;width:auto}
+  .sheet .pagebreak{display:none}.cv{min-height:0}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="rgba(255,255,255,.08)"/><g stroke="#3fae6a" stroke-width="5" stroke-linecap="round"><path d="M18 52V36"/><path d="M18 30V14"/></g><path d="M30 14h14l8 8v28H30z" fill="#ffffff"/><path d="M44 14v8h8" fill="#cdbffb"/><circle cx="41" cy="32" r="4.5" fill="#6d4fc2"/><path d="M34 44c1.6-4 4-6 7-6s5.4 2 7 6z" fill="#6d4fc2"/></svg>
+    <div>
+      <div class="name">Bambu<b>Currículo</b></div>
+      <div class="tag" data-i18n="tagline"></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <nav class="langs" aria-label="Language">
+    <button type="button" data-lang="pt">PT</button>
+    <button type="button" data-lang="en">EN</button>
+    <button type="button" data-lang="es">ES</button>
+  </nav>
+</header>
+<div class="toolbar">
+  <button class="btn" id="btnExample" type="button"></button>
+  <button class="btn" id="btnImport" type="button"></button>
+  <input type="file" id="fileImport" class="hidden" accept=".pdf,.docx,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json">
+  <span class="saved" id="savedAt"></span>
+  <div style="flex:1"></div>
+  <button class="btn" id="btnLetter" type="button"></button>
+  <div class="menuwrap">
+    <button class="btn violet" id="btnExport" type="button" aria-haspopup="true"></button>
+    <div class="menu" id="exportMenu" role="menu"></div>
+  </div>
+</div>
+<main class="wrap">
+  <div class="editorcol" id="editorCol">
+    <div class="tabs" id="mobileTabs">
+      <button type="button" data-tab="edit" class="on"></button>
+      <button type="button" data-tab="preview"></button>
+      <button type="button" data-tab="ats"></button>
+    </div>
+    <div id="editor"></div>
+  </div>
+  <div class="previewcol" id="previewCol">
+    <div class="pvbar">
+      <strong id="pvTitle"></strong>
+      <span class="pages" id="pvPages"></span>
+      <div style="flex:1"></div>
+          </div>
+    <div class="sheetwrap" id="sheetWrap">
+      <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+</main>
+<footer>
+  <span data-i18n="footPrivacy"></span>
+  <div class="spacer"></div>
+  <span>BambuCurrículo · PT / EN / ES</span>
+</footer>
+<div class="overlay" id="overlay"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ================= i18n ================= */
+var I18N = {
+pt:{
+ tagline:"Currículo profissional, grátis e sem marca d'água",
+ example:"Ver exemplo", importBtn:"Importar currículo", letter:"Carta de apresentação",
+ download:"Baixar", print:"Imprimir", preview:"Prévia", edit:"Editar", atsTab:"Nota ATS",
+ savedAt:"Salvo às ", page:"página", pages:"páginas", pageBreak:"fim da página",
+ footPrivacy:"Seus dados ficam só neste navegador. Nada é enviado para servidor, sem login e sem marca d'água.",
+ expPdf:"PDF", expPdfHint:"Texto real e selecionável, pronto para ATS",
+ expDocx:"Word (.docx)", expDocxHint:"Editável, para ajustar onde quiser",
+ expTxt:"Texto puro (.txt)", expTxtHint:"Para colar em formulários de vagas",
+ expJson:"Backup (.json)", expJsonHint:"Guarde e importe de volta quando quiser",
+ secVersions:"Minhas versões", secDesign:"Modelo e estilo", secPersonal:"Dados pessoais",
+ secSummary:"Resumo profissional", secExperience:"Experiência", secEducation:"Formação",
+ secSkills:"Habilidades", secLanguages:"Idiomas", secCerts:"Certificações",
+ secProjects:"Projetos", secLinks:"Links", secAts:"Nota ATS", secMatch:"Comparar com a vaga",
+ fName:"Nome completo", fTitle:"Cargo desejado / título", fEmail:"E-mail", fPhone:"Telefone / WhatsApp",
+ fLocation:"Cidade, UF", fWebsite:"Site / portfólio", fLinkedin:"LinkedIn", fGithub:"GitHub",
+ summaryPh:"2 a 4 frases: sua experiência, especialidade e principais resultados. Ex.: Analista de suporte com 5 anos de experiência em…",
+ summaryHint:"Ideal: entre 40 e 120 palavras, com números quando possível.",
+ jobRole:"Cargo", jobCompany:"Empresa", jobLocation:"Local", start:"Início", end:"Fim",
+ current:"Trabalho aqui atualmente", bullets:"Conquistas e responsabilidades (uma por linha)",
+ bulletsHint:"Comece com verbo de ação e inclua números: “Reduzi o tempo de resposta em 30%”.",
+ degree:"Curso / grau", school:"Instituição", eduDetails:"Detalhes (opcional)",
+ skillsPh:"Digite e pressione Enter — ex.: Excel, Atendimento ao cliente, Inglês",
+ skillsHint:"Use os termos exatos que aparecem nas vagas da sua área.",
+ langName:"Idioma", langLevel:"Nível", certName:"Certificação", certIssuer:"Emissor", certYear:"Ano",
+ projName:"Nome do projeto", projLink:"Link", projDesc:"Descrição curta",
+ linkLabel:"Rótulo (ex.: Portfólio)", linkUrl:"URL",
+ addExperience:"+ Adicionar experiência", addEducation:"+ Adicionar formação",
+ addLanguage:"+ Adicionar idioma", addCert:"+ Adicionar certificação",
+ addProject:"+ Adicionar projeto", addLink:"+ Adicionar link",
+ moveUp:"Subir", moveDown:"Descer", remove:"Remover", newItem:"Novo item",
+ levels:["Básico","Intermediário","Avançado","Fluente","Nativo"],
+ tplClassic:"Clássico", tplModern:"Moderno", tplMinimal:"Minimalista", tplExec:"Executivo",
+ accent:"Cor de destaque", font:"Fonte", fontSans:"Moderna", fontSerif:"Serifada", fontClassic:"Clássica",
+ fontSize:"Tamanho do texto", sizeS:"Pequeno", sizeM:"Médio", sizeL:"Grande",
+ density:"Espaçamento", dense:"Compacto", normal:"Normal", airy:"Arejado",
+ present:"Atual",
+ cvSummary:"Resumo", cvExperience:"Experiência Profissional", cvEducation:"Formação Acadêmica",
+ cvSkills:"Habilidades", cvLanguages:"Idiomas", cvCerts:"Certificações", cvProjects:"Projetos", cvLinks:"Links",
+ months:["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"],
+ atsIntro:"Os sistemas das empresas (ATS) leem seu currículo antes de uma pessoa. Veja o que está bom e o que corrigir:",
+ atsGreat:"Excelente para ATS", atsGood:"Bom, com ajustes rápidos", atsMid:"Precisa de atenção", atsLow:"Muitos pontos a corrigir",
+ fixIt:"Corrigir agora",
+ ats_name:["Nome completo","Recrutadores e sistemas identificam você pelo nome no topo."],
+ ats_title:["Cargo desejado","Um título claro ajuda o sistema a casar você com a vaga certa."],
+ ats_email:["E-mail válido","Sem e-mail válido, a empresa não consegue te chamar."],
+ ats_phone:["Telefone","Inclua DDD. É o canal mais rápido de contato."],
+ ats_location:["Cidade e estado","Muitas vagas filtram por localização."],
+ ats_link:["LinkedIn ou portfólio","Um link profissional aumenta a confiança de quem lê."],
+ ats_summary:["Resumo de 40 a 120 palavras","Curto demais não vende; longo demais ninguém lê."],
+ ats_exp:["Pelo menos uma experiência","Experiência é o coração do currículo."],
+ ats_dates:["Datas nas experiências","Sistemas calculam seu tempo de experiência pelas datas."],
+ ats_bullets:["3+ conquistas por cargo","Liste resultados, não só tarefas."],
+ ats_numbers:["Resultados com números","Números provam impacto: %, R$, prazos, volumes."],
+ ats_verbs:["Frases começando com verbo de ação","“Liderei”, “Reduzi”, “Criei” soam mais fortes que “Responsável por”."],
+ ats_skills:["6+ habilidades","Habilidades são as palavras-chave que o ATS procura."],
+ ats_education:["Formação acadêmica","Mesmo cursos livres contam."],
+ ats_languages:["Idiomas","Diferencial em muitas vagas."],
+ ats_extra:["Certificações ou projetos","Mostra aprendizado contínuo."],
+ ats_length:["Tamanho de 1 a 2 páginas","Currículos longos demais são descartados na triagem."],
+ matchIntro:"Cole a descrição da vaga. Mostramos quais palavras-chave já estão no seu currículo e quais faltam.",
+ matchPh:"Cole aqui o texto completo da vaga…", matchBtn:"Analisar vaga",
+ matchScore:"de compatibilidade", haveKw:"Já estão no seu currículo", missKw:"Faltam no seu currículo",
+ missHint:"Toque numa palavra para adicioná-la às habilidades, só se você realmente tiver essa experiência.",
+ matchEmpty:"Cole a descrição da vaga para analisar.",
+ versionsHint:"Crie uma versão para cada vaga e ajuste as palavras-chave. Tudo salvo neste navegador.",
+ newVersion:"Nova versão", duplicate:"Duplicar", rename:"Renomear", del:"Apagar", open:"Abrir",
+ versionName:"Versão", confirmDelete:"Apagar esta versão? Não dá para desfazer.",
+ renamePrompt:"Nome da versão:", untitled:"Sem título",
+ letterTitle:"Carta de apresentação", letterCompany:"Empresa", letterRole:"Cargo da vaga",
+ letterRecipient:"Para quem (opcional)", letterBody:"Texto da carta",
+ letterDraft:"Gerar rascunho automático", letterHint:"O rascunho usa seu nome, cargo e habilidades. Revise antes de enviar.",
+ letterDear:"Prezada equipe de recrutamento", letterDearTo:"Prezado(a)",
+ letterP1:"Tenho interesse na vaga de {role} na {company} e acredito que minha experiência como {title} combina com o que vocês procuram.",
+ letterP2:"Entre minhas principais habilidades estão {skills}. Ao longo da minha trajetória, busquei entregar resultados mensuráveis e trabalhar bem em equipe.",
+ letterP3:"Agradeço a oportunidade e fico à disposição para uma conversa. Meu currículo completo segue em anexo.",
+ letterSign:"Atenciosamente,",
+ close:"Fechar", cancel:"Cancelar", apply:"Aplicar ao currículo",
+ importTitle:"Importar currículo", importSub:"Lemos o arquivo aqui no navegador e preenchemos o que der. Confira tudo antes de aplicar, nada é enviado para servidor.",
+ detected:"O que encontramos", extractedText:"Texto extraído (você pode editar)",
+ importNote:"O texto completo entra como uma experiência para você reorganizar nos campos certos.",
+ importFail:"Não consegui ler esse arquivo. Tente um PDF ou Word (.docx) com texto selecionável.",
+ jsonImported:"Backup importado.", exampleLoaded:"Exemplo carregado. Edite à vontade ou crie uma versão nova.",
+ downloaded:"Download pronto.", addedSkill:"Adicionado às habilidades.",
+ namePh:"Seu nome", titlePh:"Ex.: Analista de Suporte Sênior", emailPh:"voce@email.com", sitePh:"seusite.com.br", linkedinPh:"linkedin.com/in/voce", githubPh:"github.com/voce",
+ exName:"Ana Beatriz Souza", exTitle:"Analista de Suporte Técnico Sênior",
+ exSummary:"Analista de suporte com 6 anos de experiência em atendimento a usuários e infraestrutura de TI. Especialista em reduzir tempo de resposta e automatizar tarefas repetitivas. Atendi mais de 4.000 chamados com 96% de satisfação e liderei a migração de 300 estações para Windows 11 sem interrupção da operação.",
+ exJob1Role:"Analista de Suporte Sênior", exJob1Company:"TechVale Sistemas",
+ exJob1Bullets:"Reduzi o tempo médio de primeira resposta de 4h para 45min reorganizando a fila de chamados\nAutomatizei a instalação de softwares com scripts, economizando 20h semanais da equipe\nTreinei 8 novos analistas e criei a base de conhecimento com 120 artigos",
+ exJob2Role:"Analista de Suporte", exJob2Company:"Grupo Andina",
+ exJob2Bullets:"Atendi em média 60 chamados por semana com 96% de satisfação dos usuários\nMigrei 300 estações para Windows 11 em 45 dias, sem paradas na operação\nImplantei inventário automático de equipamentos, reduzindo perdas em 35%",
+ exDegree:"Tecnólogo em Redes de Computadores", exSchool:"FATEC São Paulo",
+ exSkills:["Suporte técnico","Windows Server","Microsoft 365","Redes TCP/IP","ITIL","Atendimento ao cliente","Scripts PowerShell","Inventário de TI"],
+ exLang1:"Português", exLang2:"Inglês",
+ exCert:"Microsoft 365 Certified: Modern Desktop Administrator",
+ exProj:"Base de conhecimento interna", exProjDesc:"Portal com 120 artigos de soluções que reduziu chamados repetidos em 28%."
+},
+en:{
+ tagline:"A professional resume, free with no watermark",
+ example:"See an example", importBtn:"Import resume", letter:"Cover letter",
+ download:"Download", print:"Print", preview:"Preview", edit:"Edit", atsTab:"ATS score",
+ savedAt:"Saved at ", page:"page", pages:"pages", pageBreak:"end of page",
+ footPrivacy:"Your data stays in this browser only. Nothing is sent to a server, no login, no watermark.",
+ expPdf:"PDF", expPdfHint:"Real selectable text, ATS-ready",
+ expDocx:"Word (.docx)", expDocxHint:"Editable, tweak it anywhere",
+ expTxt:"Plain text (.txt)", expTxtHint:"To paste into job application forms",
+ expJson:"Backup (.json)", expJsonHint:"Keep it and import it back anytime",
+ secVersions:"My versions", secDesign:"Template & style", secPersonal:"Personal details",
+ secSummary:"Professional summary", secExperience:"Experience", secEducation:"Education",
+ secSkills:"Skills", secLanguages:"Languages", secCerts:"Certifications",
+ secProjects:"Projects", secLinks:"Links", secAts:"ATS score", secMatch:"Match a job posting",
+ fName:"Full name", fTitle:"Target role / headline", fEmail:"Email", fPhone:"Phone / WhatsApp",
+ fLocation:"City, State", fWebsite:"Website / portfolio", fLinkedin:"LinkedIn", fGithub:"GitHub",
+ summaryPh:"2 to 4 sentences: your experience, specialty and key results. E.g.: Support analyst with 5 years of experience in…",
+ summaryHint:"Ideal: 40 to 120 words, with numbers when possible.",
+ jobRole:"Role", jobCompany:"Company", jobLocation:"Location", start:"Start", end:"End",
+ current:"I currently work here", bullets:"Achievements and responsibilities (one per line)",
+ bulletsHint:"Start with an action verb and include numbers: “Cut response time by 30%”.",
+ degree:"Degree / course", school:"Institution", eduDetails:"Details (optional)",
+ skillsPh:"Type and press Enter — e.g.: Excel, Customer support, Spanish",
+ skillsHint:"Use the exact terms that appear in job postings in your field.",
+ langName:"Language", langLevel:"Level", certName:"Certification", certIssuer:"Issuer", certYear:"Year",
+ projName:"Project name", projLink:"Link", projDesc:"Short description",
+ linkLabel:"Label (e.g.: Portfolio)", linkUrl:"URL",
+ addExperience:"+ Add experience", addEducation:"+ Add education",
+ addLanguage:"+ Add language", addCert:"+ Add certification",
+ addProject:"+ Add project", addLink:"+ Add link",
+ moveUp:"Move up", moveDown:"Move down", remove:"Remove", newItem:"New item",
+ levels:["Basic","Intermediate","Advanced","Fluent","Native"],
+ tplClassic:"Classic", tplModern:"Modern", tplMinimal:"Minimal", tplExec:"Executive",
+ accent:"Accent color", font:"Font", fontSans:"Modern", fontSerif:"Serif", fontClassic:"Classic",
+ fontSize:"Text size", sizeS:"Small", sizeM:"Medium", sizeL:"Large",
+ density:"Spacing", dense:"Compact", normal:"Normal", airy:"Airy",
+ present:"Present",
+ cvSummary:"Summary", cvExperience:"Professional Experience", cvEducation:"Education",
+ cvSkills:"Skills", cvLanguages:"Languages", cvCerts:"Certifications", cvProjects:"Projects", cvLinks:"Links",
+ months:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+ atsIntro:"Company systems (ATS) read your resume before a person does. See what is working and what to fix:",
+ atsGreat:"Excellent for ATS", atsGood:"Good, with quick fixes", atsMid:"Needs attention", atsLow:"Several things to fix",
+ fixIt:"Fix it now",
+ ats_name:["Full name","Recruiters and systems identify you by the name at the top."],
+ ats_title:["Target role","A clear headline helps the system match you to the right job."],
+ ats_email:["Valid email","Without a valid email, the company cannot reach you."],
+ ats_phone:["Phone","Include the area code. It is the fastest contact channel."],
+ ats_location:["City and state","Many postings filter by location."],
+ ats_link:["LinkedIn or portfolio","A professional link builds trust with the reader."],
+ ats_summary:["Summary of 40 to 120 words","Too short does not sell; too long goes unread."],
+ ats_exp:["At least one job","Experience is the heart of the resume."],
+ ats_dates:["Dates on jobs","Systems compute your years of experience from dates."],
+ ats_bullets:["3+ achievements per job","List results, not just tasks."],
+ ats_numbers:["Results with numbers","Numbers prove impact: %, $, deadlines, volumes."],
+ ats_verbs:["Lines starting with action verbs","“Led”, “Cut”, “Built” sound stronger than “Responsible for”."],
+ ats_skills:["6+ skills","Skills are the keywords the ATS looks for."],
+ ats_education:["Education","Even short courses count."],
+ ats_languages:["Languages","A differentiator in many postings."],
+ ats_extra:["Certifications or projects","Shows continuous learning."],
+ ats_length:["Length of 1 to 2 pages","Overlong resumes get screened out."],
+ matchIntro:"Paste the job description. We show which keywords are already in your resume and which are missing.",
+ matchPh:"Paste the full job posting here…", matchBtn:"Analyze posting",
+ matchScore:"match", haveKw:"Already in your resume", missKw:"Missing from your resume",
+ missHint:"Tap a word to add it to your skills, only if you truly have that experience.",
+ matchEmpty:"Paste the job description to analyze it.",
+ versionsHint:"Create one version per job and tune the keywords. Everything is saved in this browser.",
+ newVersion:"New version", duplicate:"Duplicate", rename:"Rename", del:"Delete", open:"Open",
+ versionName:"Version", confirmDelete:"Delete this version? This cannot be undone.",
+ renamePrompt:"Version name:", untitled:"Untitled",
+ letterTitle:"Cover letter", letterCompany:"Company", letterRole:"Job title",
+ letterRecipient:"Addressed to (optional)", letterBody:"Letter text",
+ letterDraft:"Generate automatic draft", letterHint:"The draft uses your name, role and skills. Review it before sending.",
+ letterDear:"Dear Hiring Team", letterDearTo:"Dear",
+ letterP1:"I am interested in the {role} position at {company} and believe my experience as a {title} matches what you are looking for.",
+ letterP2:"My core skills include {skills}. Throughout my career I have focused on delivering measurable results and working well in a team.",
+ letterP3:"Thank you for your consideration. I would welcome the chance to talk, and my full resume is attached.",
+ letterSign:"Sincerely,",
+ close:"Close", cancel:"Cancel", apply:"Apply to resume",
+ importTitle:"Import resume", importSub:"We read the file right here in the browser and fill in what we can. Review everything before applying; nothing is sent to a server.",
+ detected:"What we found", extractedText:"Extracted text (you can edit it)",
+ importNote:"The full text goes in as one experience entry so you can reorganize it into the right fields.",
+ importFail:"Could not read that file. Try a PDF or Word (.docx) with selectable text.",
+ jsonImported:"Backup imported.", exampleLoaded:"Example loaded. Edit freely or create a new version.",
+ downloaded:"Download ready.", addedSkill:"Added to skills.",
+ namePh:"Your name", titlePh:"E.g.: Senior Support Analyst", emailPh:"you@email.com", sitePh:"yoursite.com", linkedinPh:"linkedin.com/in/you", githubPh:"github.com/you",
+ exName:"Ana Beatriz Souza", exTitle:"Senior IT Support Analyst",
+ exSummary:"Support analyst with 6 years of experience in user support and IT infrastructure. Specialist in cutting response times and automating repetitive tasks. Handled over 4,000 tickets with 96% satisfaction and led the migration of 300 workstations to Windows 11 with zero downtime.",
+ exJob1Role:"Senior Support Analyst", exJob1Company:"TechVale Systems",
+ exJob1Bullets:"Cut average first-response time from 4h to 45min by reorganizing the ticket queue\nAutomated software installation with scripts, saving the team 20h per week\nTrained 8 new analysts and built a knowledge base with 120 articles",
+ exJob2Role:"Support Analyst", exJob2Company:"Andina Group",
+ exJob2Bullets:"Handled an average of 60 tickets per week with 96% user satisfaction\nMigrated 300 workstations to Windows 11 in 45 days with no operational downtime\nRolled out automatic equipment inventory, reducing losses by 35%",
+ exDegree:"Associate Degree in Computer Networks", exSchool:"FATEC São Paulo",
+ exSkills:["Technical support","Windows Server","Microsoft 365","TCP/IP networking","ITIL","Customer support","PowerShell scripting","IT inventory"],
+ exLang1:"Portuguese", exLang2:"English",
+ exCert:"Microsoft 365 Certified: Modern Desktop Administrator",
+ exProj:"Internal knowledge base", exProjDesc:"Portal with 120 solution articles that cut repeat tickets by 28%."
+},
+es:{
+ tagline:"Currículum profesional, gratis y sin marca de agua",
+ example:"Ver ejemplo", importBtn:"Importar currículum", letter:"Carta de presentación",
+ download:"Descargar", print:"Imprimir", preview:"Vista previa", edit:"Editar", atsTab:"Nota ATS",
+ savedAt:"Guardado a las ", page:"página", pages:"páginas", pageBreak:"fin de la página",
+ footPrivacy:"Tus datos quedan solo en este navegador. Nada se envía a un servidor, sin login y sin marca de agua.",
+ expPdf:"PDF", expPdfHint:"Texto real y seleccionable, listo para ATS",
+ expDocx:"Word (.docx)", expDocxHint:"Editable, ajústalo donde quieras",
+ expTxt:"Texto plano (.txt)", expTxtHint:"Para pegar en formularios de empleo",
+ expJson:"Copia de seguridad (.json)", expJsonHint:"Guárdala e impórtala cuando quieras",
+ secVersions:"Mis versiones", secDesign:"Plantilla y estilo", secPersonal:"Datos personales",
+ secSummary:"Resumen profesional", secExperience:"Experiencia", secEducation:"Formación",
+ secSkills:"Habilidades", secLanguages:"Idiomas", secCerts:"Certificaciones",
+ secProjects:"Proyectos", secLinks:"Enlaces", secAts:"Nota ATS", secMatch:"Comparar con la oferta",
+ fName:"Nombre completo", fTitle:"Puesto deseado / titular", fEmail:"Correo", fPhone:"Teléfono / WhatsApp",
+ fLocation:"Ciudad, Estado", fWebsite:"Sitio / portafolio", fLinkedin:"LinkedIn", fGithub:"GitHub",
+ summaryPh:"2 a 4 frases: tu experiencia, especialidad y principales resultados. Ej.: Analista de soporte con 5 años de experiencia en…",
+ summaryHint:"Ideal: entre 40 y 120 palabras, con números cuando sea posible.",
+ jobRole:"Puesto", jobCompany:"Empresa", jobLocation:"Lugar", start:"Inicio", end:"Fin",
+ current:"Trabajo aquí actualmente", bullets:"Logros y responsabilidades (uno por línea)",
+ bulletsHint:"Empieza con un verbo de acción e incluye números: «Reduje el tiempo de respuesta en 30%».",
+ degree:"Carrera / grado", school:"Institución", eduDetails:"Detalles (opcional)",
+ skillsPh:"Escribe y pulsa Enter — ej.: Excel, Atención al cliente, Inglés",
+ skillsHint:"Usa los términos exactos que aparecen en las ofertas de tu área.",
+ langName:"Idioma", langLevel:"Nivel", certName:"Certificación", certIssuer:"Emisor", certYear:"Año",
+ projName:"Nombre del proyecto", projLink:"Enlace", projDesc:"Descripción corta",
+ linkLabel:"Etiqueta (ej.: Portafolio)", linkUrl:"URL",
+ addExperience:"+ Añadir experiencia", addEducation:"+ Añadir formación",
+ addLanguage:"+ Añadir idioma", addCert:"+ Añadir certificación",
+ addProject:"+ Añadir proyecto", addLink:"+ Añadir enlace",
+ moveUp:"Subir", moveDown:"Bajar", remove:"Eliminar", newItem:"Nuevo elemento",
+ levels:["Básico","Intermedio","Avanzado","Fluido","Nativo"],
+ tplClassic:"Clásico", tplModern:"Moderno", tplMinimal:"Minimalista", tplExec:"Ejecutivo",
+ accent:"Color de acento", font:"Fuente", fontSans:"Moderna", fontSerif:"Serif", fontClassic:"Clásica",
+ fontSize:"Tamaño del texto", sizeS:"Pequeño", sizeM:"Mediano", sizeL:"Grande",
+ density:"Espaciado", dense:"Compacto", normal:"Normal", airy:"Amplio",
+ present:"Actualidad",
+ cvSummary:"Resumen", cvExperience:"Experiencia Profesional", cvEducation:"Formación Académica",
+ cvSkills:"Habilidades", cvLanguages:"Idiomas", cvCerts:"Certificaciones", cvProjects:"Proyectos", cvLinks:"Enlaces",
+ months:["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"],
+ atsIntro:"Los sistemas de las empresas (ATS) leen tu currículum antes que una persona. Mira qué está bien y qué corregir:",
+ atsGreat:"Excelente para ATS", atsGood:"Bueno, con ajustes rápidos", atsMid:"Necesita atención", atsLow:"Mucho por corregir",
+ fixIt:"Corregir ahora",
+ ats_name:["Nombre completo","Reclutadores y sistemas te identifican por el nombre superior."],
+ ats_title:["Puesto deseado","Un titular claro ayuda al sistema a relacionarte con la oferta correcta."],
+ ats_email:["Correo válido","Sin un correo válido, la empresa no puede contactarte."],
+ ats_phone:["Teléfono","Incluye el código de área. Es el canal más rápido."],
+ ats_location:["Ciudad y estado","Muchas ofertas filtran por ubicación."],
+ ats_link:["LinkedIn o portafolio","Un enlace profesional genera confianza."],
+ ats_summary:["Resumen de 40 a 120 palabras","Muy corto no vende; muy largo nadie lo lee."],
+ ats_exp:["Al menos una experiencia","La experiencia es el corazón del currículum."],
+ ats_dates:["Fechas en las experiencias","Los sistemas calculan tus años de experiencia con las fechas."],
+ ats_bullets:["3+ logros por puesto","Lista resultados, no solo tareas."],
+ ats_numbers:["Resultados con números","Los números prueban impacto: %, $, plazos, volúmenes."],
+ ats_verbs:["Frases con verbo de acción","«Lideré», «Reduje», «Creé» suenan más fuertes que «Responsable de»."],
+ ats_skills:["6+ habilidades","Las habilidades son las palabras clave que busca el ATS."],
+ ats_education:["Formación académica","Incluso los cursos cortos cuentan."],
+ ats_languages:["Idiomas","Diferencial en muchas ofertas."],
+ ats_extra:["Certificaciones o proyectos","Muestra aprendizaje continuo."],
+ ats_length:["Tamaño de 1 a 2 páginas","Los currículums muy largos se descartan en el filtro."],
+ matchIntro:"Pega la descripción de la oferta. Mostramos qué palabras clave ya están en tu currículum y cuáles faltan.",
+ matchPh:"Pega aquí el texto completo de la oferta…", matchBtn:"Analizar oferta",
+ matchScore:"de compatibilidad", haveKw:"Ya están en tu currículum", missKw:"Faltan en tu currículum",
+ missHint:"Toca una palabra para añadirla a tus habilidades, solo si de verdad tienes esa experiencia.",
+ matchEmpty:"Pega la descripción de la oferta para analizarla.",
+ versionsHint:"Crea una versión para cada oferta y ajusta las palabras clave. Todo guardado en este navegador.",
+ newVersion:"Nueva versión", duplicate:"Duplicar", rename:"Renombrar", del:"Eliminar", open:"Abrir",
+ versionName:"Versión", confirmDelete:"¿Eliminar esta versión? No se puede deshacer.",
+ renamePrompt:"Nombre de la versión:", untitled:"Sin título",
+ letterTitle:"Carta de presentación", letterCompany:"Empresa", letterRole:"Puesto de la oferta",
+ letterRecipient:"Para quién (opcional)", letterBody:"Texto de la carta",
+ letterDraft:"Generar borrador automático", letterHint:"El borrador usa tu nombre, puesto y habilidades. Revísalo antes de enviar.",
+ letterDear:"Estimado equipo de selección", letterDearTo:"Estimado/a",
+ letterP1:"Me interesa el puesto de {role} en {company} y creo que mi experiencia como {title} encaja con lo que buscan.",
+ letterP2:"Entre mis principales habilidades están {skills}. A lo largo de mi trayectoria busqué entregar resultados medibles y trabajar bien en equipo.",
+ letterP3:"Agradezco la oportunidad y quedo a disposición para una conversación. Mi currículum completo va adjunto.",
+ letterSign:"Atentamente,",
+ close:"Cerrar", cancel:"Cancelar", apply:"Aplicar al currículum",
+ importTitle:"Importar currículum", importSub:"Leemos el archivo aquí en el navegador y completamos lo que se pueda. Revisa todo antes de aplicar; nada se envía a un servidor.",
+ detected:"Lo que encontramos", extractedText:"Texto extraído (puedes editarlo)",
+ importNote:"El texto completo entra como una experiencia para que lo reorganices en los campos correctos.",
+ importFail:"No pude leer ese archivo. Prueba un PDF o Word (.docx) con texto seleccionable.",
+ jsonImported:"Copia importada.", exampleLoaded:"Ejemplo cargado. Edita libremente o crea una versión nueva.",
+ downloaded:"Descarga lista.", addedSkill:"Añadido a las habilidades.",
+ namePh:"Tu nombre", titlePh:"Ej.: Analista de Soporte Senior", emailPh:"tu@email.com", sitePh:"tusitio.com", linkedinPh:"linkedin.com/in/tu", githubPh:"github.com/tu",
+ exName:"Ana Beatriz Souza", exTitle:"Analista de Soporte Técnico Senior",
+ exSummary:"Analista de soporte con 6 años de experiencia en atención a usuarios e infraestructura de TI. Especialista en reducir tiempos de respuesta y automatizar tareas repetitivas. Atendí más de 4.000 tickets con 96% de satisfacción y lideré la migración de 300 estaciones a Windows 11 sin interrupciones.",
+ exJob1Role:"Analista de Soporte Senior", exJob1Company:"TechVale Sistemas",
+ exJob1Bullets:"Reduje el tiempo medio de primera respuesta de 4h a 45min reorganizando la cola de tickets\nAutomaticé la instalación de software con scripts, ahorrando 20h semanales al equipo\nFormé a 8 nuevos analistas y creé la base de conocimiento con 120 artículos",
+ exJob2Role:"Analista de Soporte", exJob2Company:"Grupo Andina",
+ exJob2Bullets:"Atendí en promedio 60 tickets por semana con 96% de satisfacción de los usuarios\nMigré 300 estaciones a Windows 11 en 45 días, sin paradas en la operación\nImplanté inventario automático de equipos, reduciendo pérdidas en 35%",
+ exDegree:"Tecnólogo en Redes de Computadoras", exSchool:"FATEC São Paulo",
+ exSkills:["Soporte técnico","Windows Server","Microsoft 365","Redes TCP/IP","ITIL","Atención al cliente","Scripts PowerShell","Inventario de TI"],
+ exLang1:"Portugués", exLang2:"Inglés",
+ exCert:"Microsoft 365 Certified: Modern Desktop Administrator",
+ exProj:"Base de conocimiento interna", exProjDesc:"Portal con 120 artículos de soluciones que redujo tickets repetidos en 28%."
+}
+};
+var lang = "pt";
+function t(k){ var v = (I18N[lang] && I18N[lang][k]); if(v === undefined) v = I18N.pt[k]; return v === undefined ? k : v; }
+function detectLang(){
+  var q = new URLSearchParams(location.search).get("lang");
+  if(q && I18N[q]) return q;
+  try{ var s = localStorage.getItem("bambucurriculo:lang"); if(s && I18N[s]) return s; }catch(e){}
+  var nav = (navigator.language || "en").toLowerCase();
+  if(nav.indexOf("pt") === 0) return "pt";
+  if(nav.indexOf("es") === 0) return "es";
+  return "en";
+}
+
+/* ================= state ================= */
+var LS_KEY = "bambucurriculo:v1";
+function uid(){ return Math.random().toString(36).slice(2,9) + Date.now().toString(36); }
+function blankData(){
+  return {
+    personal:{name:"",title:"",email:"",phone:"",location:"",website:"",linkedin:"",github:""},
+    summary:"",
+    experience:[{id:uid(),role:"",company:"",location:"",start:"",end:"",current:false,bullets:""}],
+    education:[{id:uid(),degree:"",school:"",location:"",start:"",end:"",details:""}],
+    skills:[], languages:[], certifications:[], projects:[], links:[],
+    design:{template:"modern",accent:"#6d4fc2",font:"sans",size:"m",density:"normal"},
+    letter:{company:"",role:"",recipient:"",body:""}
+  };
+}
+function exampleData(){
+  var d = blankData();
+  d.personal = {name:t("exName"),title:t("exTitle"),email:"ana.souza@email.com",phone:"+55 11 98765-4321",
+    location:"São Paulo, SP",website:"",linkedin:"linkedin.com/in/anasouza",github:""};
+  d.summary = t("exSummary");
+  d.experience = [
+    {id:uid(),role:t("exJob1Role"),company:t("exJob1Company"),location:"São Paulo, SP",start:"2022-03",end:"",current:true,bullets:t("exJob1Bullets")},
+    {id:uid(),role:t("exJob2Role"),company:t("exJob2Company"),location:"Campinas, SP",start:"2019-06",end:"2022-02",current:false,bullets:t("exJob2Bullets")}
+  ];
+  d.education = [{id:uid(),degree:t("exDegree"),school:t("exSchool"),location:"São Paulo, SP",start:"2016-02",end:"2018-12",details:""}];
+  d.skills = t("exSkills").slice();
+  d.languages = [{id:uid(),name:t("exLang1"),level:4},{id:uid(),name:t("exLang2"),level:2}];
+  d.certifications = [{id:uid(),name:t("exCert"),issuer:"Microsoft",year:"2024"}];
+  d.projects = [{id:uid(),name:t("exProj"),link:"",desc:t("exProjDesc")}];
+  return d;
+}
+var store = { versions:[], activeId:null };
+function activeVersion(){
+  for(var i=0;i<store.versions.length;i++) if(store.versions[i].id===store.activeId) return store.versions[i];
+  return store.versions[0];
+}
+function D(){ return activeVersion().data; }
+var saveTimer = null;
+function save(immediate){
+  var doSave = function(){
+    try{
+      activeVersion().updated = Date.now();
+      localStorage.setItem(LS_KEY, JSON.stringify(store));
+      var now = new Date();
+      document.getElementById("savedAt").textContent = t("savedAt") +
+        String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0");
+    }catch(e){}
+  };
+  if(immediate){ doSave(); return; }
+  clearTimeout(saveTimer); saveTimer = setTimeout(doSave, 400);
+}
+function loadStore(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){ var parsed = JSON.parse(raw); if(parsed && parsed.versions && parsed.versions.length){ store = parsed; return; } }
+  }catch(e){}
+  var v = {id:uid(), name:t("versionName")+" 1", updated:Date.now(), data:blankData()};
+  store = {versions:[v], activeId:v.id};
+}
+/* ================= helpers ================= */
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function $(sel,root){ return (root||document).querySelector(sel); }
+function $all(sel,root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
+function toast(msg){
+  var el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(function(){ el.classList.remove("show"); }, 2600);
+}
+function fmtMonth(ym){
+  if(!ym) return "";
+  var p = ym.split("-"); if(p.length<2) return ym;
+  var m = parseInt(p[1],10)-1;
+  return (t("months")[m]||"") + " " + p[0];
+}
+function dateRange(item){
+  var s = fmtMonth(item.start);
+  var e = item.current ? t("present") : fmtMonth(item.end);
+  if(s && e) return s + " – " + e;
+  return s || e || "";
+}
+function bulletsOf(item){
+  return String(item.bullets||"").split("\n").map(function(x){return x.trim();}).filter(Boolean);
+}
+function contactParts(d){
+  var p = d.personal, out = [];
+  ["email","phone","location","website","linkedin","github"].forEach(function(k){
+    if(p[k] && p[k].trim()) out.push(p[k].trim());
+  });
+  return out;
+}
+function resumePlainText(d){
+  var p = d.personal, lines = [];
+  lines.push(p.name||"");
+  if(p.title) lines.push(p.title);
+  var c = contactParts(d); if(c.length) lines.push(c.join(" | "));
+  function sec(title){ lines.push(""); lines.push(title.toUpperCase()); }
+  if(d.summary.trim()){ sec(t("cvSummary")); lines.push(d.summary.trim()); }
+  var jobs = d.experience.filter(function(j){return j.role||j.company;});
+  if(jobs.length){ sec(t("cvExperience"));
+    jobs.forEach(function(j){
+      lines.push([j.role,j.company].filter(Boolean).join(" — ") + (dateRange(j)?" ("+dateRange(j)+")":"") + (j.location?" · "+j.location:""));
+      bulletsOf(j).forEach(function(b){ lines.push("- "+b); });
+    });
+  }
+  var edu = d.education.filter(function(e){return e.degree||e.school;});
+  if(edu.length){ sec(t("cvEducation"));
+    edu.forEach(function(e){
+      lines.push([e.degree,e.school].filter(Boolean).join(" — ") + (dateRange(e)?" ("+dateRange(e)+")":""));
+      if(e.details) lines.push(e.details);
+    });
+  }
+  if(d.skills.length){ sec(t("cvSkills")); lines.push(d.skills.join(", ")); }
+  var langs = d.languages.filter(function(l){return l.name;});
+  if(langs.length){ sec(t("cvLanguages"));
+    lines.push(langs.map(function(l){return l.name+" ("+t("levels")[l.level]+")";}).join(", ")); }
+  var certs = d.certifications.filter(function(c){return c.name;});
+  if(certs.length){ sec(t("cvCerts"));
+    certs.forEach(function(c){ lines.push([c.name,c.issuer,c.year].filter(Boolean).join(" — ")); }); }
+  var projs = d.projects.filter(function(x){return x.name;});
+  if(projs.length){ sec(t("cvProjects"));
+    projs.forEach(function(x){ lines.push(x.name + (x.link?" ("+x.link+")":"")); if(x.desc) lines.push(x.desc); }); }
+  var links = d.links.filter(function(x){return x.url;});
+  if(links.length){ sec(t("cvLinks"));
+    links.forEach(function(x){ lines.push((x.label?x.label+": ":"")+x.url); }); }
+  return lines.join("\n");
+}
+var ICONS = {
+  up:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+  down:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  trash:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2m-8 0l1 13h8l1-13"/></svg>',
+  copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  pen:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3l4 4L8 20l-5 1 1-5z"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  warn:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v9M12 18.5v.5"/></svg>',
+  x:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>',
+  dl:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>',
+  up2:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 20h14"/></svg>',
+  doc:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>',
+  mail:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+  spark:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+  target:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  layers:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+  palette:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10" r="1.3" fill="currentColor"/></svg>',
+  user:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  brief:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 3-3v0a3 3 0 0 1 3 3v2"/></svg>',
+  grad:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 4L2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/></svg>',
+  globe:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
+  award:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-2.5L17 21l-1.5-7"/></svg>',
+  wrench:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.5 6.5a4 4 0 0 1 5.6-3.6l-3 3 1.4 2.6 3.2-.7a4 4 0 0 1-5.2 4.2L7 21.5a2.1 2.1 0 0 1-3-3l9.5-9.5a4 4 0 0 1 1-2.5z"/></svg>',
+  link:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5"/></svg>',
+  rocket:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 15c5-3 7-8 7-12-4 0-9 2-12 7l-3 7 7-3z"/><circle cx="14.5" cy="9.5" r="1.8"/></svg>',
+  text:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h8"/></svg>'
+};
+
+/* ================= editor ================= */
+var openCards = {versions:true,design:true,personal:true,summary:true,experience:true,education:false,
+  skills:true,languages:false,certs:false,projects:false,links:false,ats:true,match:true};
+var ACCENTS = ["#6d4fc2","#178a4c","#1d4ed8","#0e7490","#b3261e","#9a3412","#374151","#111827"];
+function card(id, icon, titleKey, bodyHtml){
+  return '<section class="card'+(openCards[id]?"":" closed")+'" id="card-'+id+'">' +
+    '<h2 data-card="'+id+'"><span class="dot">'+icon+'</span>'+esc(t(titleKey)) +
+    '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></h2>' +
+    '<div class="body">'+bodyHtml+'</div></section>';
+}
+function field(labelKey, inner, sub){
+  return '<div class="field"><label class="f">'+esc(t(labelKey))+'</label>'+inner+
+    (sub?'<div class="sub">'+esc(sub)+'</div>':'')+'</div>';
+}
+function textInput(path, value, ph, type){
+  return '<input type="'+(type||"text")+'" data-path="'+path+'" value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' autocomplete="off">';
+}
+function itemHead(list, idx, title){
+  return '<div class="itemhead"><span class="t">'+esc(title||t("newItem"))+'</span>' +
+    '<button type="button" class="iconbtn" data-move="'+list+':'+idx+':-1" title="'+esc(t("moveUp"))+'" aria-label="'+esc(t("moveUp"))+'">'+ICONS.up+'</button>' +
+    '<button type="button" class="iconbtn" data-move="'+list+':'+idx+':1" title="'+esc(t("moveDown"))+'" aria-label="'+esc(t("moveDown"))+'">'+ICONS.down+'</button>' +
+    '<button type="button" class="iconbtn danger" data-del="'+list+':'+idx+'" title="'+esc(t("remove"))+'" aria-label="'+esc(t("remove"))+'">'+ICONS.trash+'</button></div>';
+}
+function renderEditor(){
+  var d = D(), h = "";
+  /* versions */
+  var vh = '<p class="sub" style="font-size:12.5px;color:var(--muted);margin:0 0 12px">'+esc(t("versionsHint"))+'</p>';
+  store.versions.forEach(function(v){
+    var dt = new Date(v.updated||Date.now());
+    vh += '<div class="vrow'+(v.id===store.activeId?" on":"")+'"><div class="vn"><b>'+esc(v.name)+'</b><span>'+
+      String(dt.getDate()).padStart(2,"0")+"/"+String(dt.getMonth()+1).padStart(2,"0")+" "+
+      String(dt.getHours()).padStart(2,"0")+":"+String(dt.getMinutes()).padStart(2,"0")+'</span></div>' +
+      (v.id!==store.activeId ? '<button type="button" class="btn small" data-vopen="'+v.id+'">'+esc(t("open"))+'</button>' : '') +
+      '<button type="button" class="iconbtn" data-vdup="'+v.id+'" title="'+esc(t("duplicate"))+'" aria-label="'+esc(t("duplicate"))+'">'+ICONS.copy+'</button>' +
+      '<button type="button" class="iconbtn" data-vrename="'+v.id+'" title="'+esc(t("rename"))+'" aria-label="'+esc(t("rename"))+'">'+ICONS.pen+'</button>' +
+      (store.versions.length>1 ? '<button type="button" class="iconbtn danger" data-vdel="'+v.id+'" title="'+esc(t("del"))+'" aria-label="'+esc(t("del"))+'">'+ICONS.trash+'</button>' : '') +
+      '</div>';
+  });
+  vh += '<button type="button" class="addbtn" id="btnNewVersion">+ '+esc(t("newVersion"))+'</button>';
+  h += card("versions", ICONS.layers, "secVersions", vh);
+  /* design */
+  var tplDefs = [["classic","tplClassic"],["modern","tplModern"],["minimal","tplMinimal"],["exec","tplExec"]];
+  var dh = '<div class="templates">' + tplDefs.map(function(x){
+    var accent = d.design.accent;
+    var headStyle = x[0]==="exec" ? 'background:'+accent+';color:#fff;margin:-8px -8px 6px;padding:8px' :
+      x[0]==="classic" ? 'text-align:center' :
+      x[0]==="modern" ? 'border-bottom:2px solid '+accent+';padding-bottom:4px' : '';
+    var hStyle = x[0]==="modern"||x[0]==="exec" ? 'color:'+accent+';border-color:'+accent : '';
+    return '<button type="button" class="tpl'+(d.design.template===x[0]?" on":"")+'" data-tpl="'+x[0]+'">' +
+      '<div class="mini"><div style="'+headStyle+'"><div class="n">Ana Souza</div><div class="r"'+(x[0]==="exec"?' style="color:rgba(255,255,255,.9)"':'')+'>'+esc(t("exTitle"))+'</div></div>' +
+      '<div class="h" style="'+hStyle+'">'+esc(t("cvExperience").toUpperCase())+'</div><div class="l"></div><div class="l" style="width:82%"></div><div class="l" style="width:64%"></div></div>' +
+      '<div class="cap">'+esc(t(x[1]))+'</div></button>';
+  }).join("") + '</div>';
+  dh += '<div class="field" style="margin-top:14px"><label class="f">'+esc(t("accent"))+'</label><div class="swatches">' +
+    ACCENTS.map(function(c){ return '<button type="button" class="sw'+(d.design.accent===c?" on":"")+'" data-accent="'+c+'" style="background:'+c+'" aria-label="'+c+'"></button>'; }).join("") +
+    '<input type="color" id="accentCustom" value="'+esc(d.design.accent)+'" style="width:44px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:3px" aria-label="'+esc(t("accent"))+'">' +
+    '</div></div>';
+  function seg(id, labelKey, opts, cur){
+    return '<div class="field"><label class="f">'+esc(t(labelKey))+'</label><div class="seg">' +
+      opts.map(function(o){ return '<button type="button" data-seg="'+id+':'+o[0]+'" class="'+(cur===o[0]?"on":"")+'">'+esc(t(o[1]))+'</button>'; }).join("") +
+      '</div></div>';
+  }
+  dh += '<div class="grid2">' +
+    seg("font","font",[["sans","fontSans"],["serif","fontSerif"],["classic","fontClassic"]],d.design.font) +
+    seg("size","fontSize",[["s","sizeS"],["m","sizeM"],["l","sizeL"]],d.design.size) + '</div>';
+  dh += seg("density","density",[["dense","dense"],["normal","normal"],["airy","airy"]],d.design.density);
+  h += card("design", ICONS.palette, "secDesign", dh);
+  /* personal */
+  var p = d.personal;
+  var ph = '<div class="grid2">' +
+    field("fName", textInput("personal.name", p.name, t("namePh"))) +
+    field("fTitle", textInput("personal.title", p.title, t("titlePh"))) +
+    field("fEmail", textInput("personal.email", p.email, t("emailPh"), "email")) +
+    field("fPhone", textInput("personal.phone", p.phone, "+55 11 98765-4321", "tel")) +
+    field("fLocation", textInput("personal.location", p.location, "São Paulo, SP")) +
+    field("fWebsite", textInput("personal.website", p.website, t("sitePh"), "url")) +
+    field("fLinkedin", textInput("personal.linkedin", p.linkedin, t("linkedinPh"), "url")) +
+    field("fGithub", textInput("personal.github", p.github, t("githubPh"), "url")) +
+    '</div>';
+  h += card("personal", ICONS.user, "secPersonal", ph);
+  /* summary */
+  h += card("summary", ICONS.text, "secSummary",
+    '<div class="field"><textarea data-path="summary" placeholder="'+esc(t("summaryPh"))+'">'+esc(d.summary)+'</textarea>' +
+    '<div class="sub" id="summaryCount"></div></div>');
+  /* experience */
+  var eh = d.experience.map(function(j,i){
+    return '<div class="item">' + itemHead("experience", i, [j.role,j.company].filter(Boolean).join(" · ")) +
+      '<div class="grid2">' +
+      field("jobRole", textInput("experience."+i+".role", j.role)) +
+      field("jobCompany", textInput("experience."+i+".company", j.company)) +
+      field("jobLocation", textInput("experience."+i+".location", j.location)) +
+      '<div class="grid2">' + field("start", textInput("experience."+i+".start", j.start, "", "month")) +
+      field("end", '<input type="month" data-path="experience.'+i+'.end" value="'+esc(j.end)+'"'+(j.current?" disabled":"")+'>') + '</div>' +
+      '</div>' +
+      '<label class="check"><input type="checkbox" data-path="experience.'+i+'.current"'+(j.current?" checked":"")+'> '+esc(t("current"))+'</label>' +
+      field("bullets", '<textarea data-path="experience.'+i+'.bullets" style="min-height:96px">'+esc(j.bullets)+'</textarea>', t("bulletsHint")) +
+      '</div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="experience">'+esc(t("addExperience"))+'</button>';
+  h += card("experience", ICONS.brief, "secExperience", eh);
+  /* education */
+  var edh = d.education.map(function(e,i){
+    return '<div class="item">' + itemHead("education", i, [e.degree,e.school].filter(Boolean).join(" · ")) +
+      '<div class="grid2">' +
+      field("degree", textInput("education."+i+".degree", e.degree)) +
+      field("school", textInput("education."+i+".school", e.school)) +
+      field("jobLocation", textInput("education."+i+".location", e.location)) +
+      '<div class="grid2">' + field("start", textInput("education."+i+".start", e.start, "", "month")) +
+      field("end", textInput("education."+i+".end", e.end, "", "month")) + '</div>' +
+      '</div>' + field("eduDetails", textInput("education."+i+".details", e.details)) + '</div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="education">'+esc(t("addEducation"))+'</button>';
+  h += card("education", ICONS.grad, "secEducation", edh);
+  /* skills */
+  var skh = '<div class="chips" id="skillChips" style="margin:0 0 10px">' +
+    d.skills.map(function(s,i){ return '<span class="chip have" style="display:inline-flex;gap:6px;align-items:center">'+esc(s)+
+      '<button type="button" data-skilldel="'+i+'" aria-label="'+esc(t("remove"))+'" style="border:0;background:none;color:inherit;font-weight:700;padding:2px;min-width:24px;min-height:24px">×</button></span>'; }).join("") +
+    '</div>' +
+    '<div class="field"><input type="text" id="skillInput" placeholder="'+esc(t("skillsPh"))+'" autocomplete="off">' +
+    '<div class="sub">'+esc(t("skillsHint"))+'</div></div>';
+  h += card("skills", ICONS.wrench, "secSkills", skh);
+  /* languages */
+  var lh = d.languages.map(function(l,i){
+    return '<div class="item">' + itemHead("languages", i, l.name) + '<div class="grid2">' +
+      field("langName", textInput("languages."+i+".name", l.name)) +
+      field("langLevel", '<select data-path="languages.'+i+'.level">' +
+        t("levels").map(function(lv,li){ return '<option value="'+li+'"'+(l.level===li?" selected":"")+'>'+esc(lv)+'</option>'; }).join("") +
+        '</select>') + '</div></div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="languages">'+esc(t("addLanguage"))+'</button>';
+  h += card("languages", ICONS.globe, "secLanguages", lh);
+  /* certifications */
+  var ch = d.certifications.map(function(c,i){
+    return '<div class="item">' + itemHead("certifications", i, c.name) + '<div class="grid2">' +
+      field("certName", textInput("certifications."+i+".name", c.name)) +
+      field("certIssuer", textInput("certifications."+i+".issuer", c.issuer)) +
+      field("certYear", textInput("certifications."+i+".year", c.year, "2024")) +
+      '</div></div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="certifications">'+esc(t("addCert"))+'</button>';
+  h += card("certs", ICONS.award, "secCerts", ch);
+  /* projects */
+  var prh = d.projects.map(function(x,i){
+    return '<div class="item">' + itemHead("projects", i, x.name) + '<div class="grid2">' +
+      field("projName", textInput("projects."+i+".name", x.name)) +
+      field("projLink", textInput("projects."+i+".link", x.link, "", "url")) +
+      '</div>' + field("projDesc", '<textarea data-path="projects.'+i+'.desc" style="min-height:56px">'+esc(x.desc)+'</textarea>') + '</div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="projects">'+esc(t("addProject"))+'</button>';
+  h += card("projects", ICONS.rocket, "secProjects", prh);
+  /* links */
+  var lih = d.links.map(function(x,i){
+    return '<div class="item">' + itemHead("links", i, x.label || x.url) + '<div class="grid2">' +
+      field("linkLabel", textInput("links."+i+".label", x.label)) +
+      field("linkUrl", textInput("links."+i+".url", x.url, "", "url")) +
+      '</div></div>';
+  }).join("") + '<button type="button" class="addbtn" data-add="links">'+esc(t("addLink"))+'</button>';
+  h += card("links", ICONS.link, "secLinks", lih);
+  /* ATS + match placeholders filled by renderAnalysis */
+  h += card("ats", ICONS.target, "secAts", '<div id="atsBody"></div>');
+  h += card("match", ICONS.spark, "secMatch",
+    '<p style="font-size:13px;color:var(--muted);margin:0 0 10px">'+esc(t("matchIntro"))+'</p>' +
+    '<div class="field"><textarea id="jobDesc" placeholder="'+esc(t("matchPh"))+'" style="min-height:130px">'+esc(jobDescText)+'</textarea></div>' +
+    '<button type="button" class="btn primary" id="btnMatch" style="width:100%;justify-content:center">'+esc(t("matchBtn"))+'</button>' +
+    '<div id="matchBody"></div>');
+  document.getElementById("editor").innerHTML = h;
+  updateSummaryCount();
+  renderAnalysis();
+  if(lastMatch) renderMatch(lastMatch);
+}
+function updateSummaryCount(){
+  var el = document.getElementById("summaryCount");
+  if(!el) return;
+  var words = D().summary.trim() ? D().summary.trim().split(/\s+/).length : 0;
+  el.textContent = words + " / 40–120 · " + t("summaryHint");
+}
+function setPath(path, value){
+  var parts = path.split("."), obj = D();
+  for(var i=0;i<parts.length-1;i++) obj = obj[parts[i]];
+  obj[parts[parts.length-1]] = value;
+}
+var jobDescText = "", lastMatch = null;
+
+/* ================= preview ================= */
+function renderPreview(){
+  var d = D(), p = d.personal;
+  var h = '<div class="cv tpl-'+d.design.template+' font-'+d.design.font+' size-'+d.design.size+
+    (d.design.density!=="normal" ? " "+d.design.density : "")+'" style="--cv-accent:'+esc(d.design.accent)+'">';
+  h += '<div class="head"><h1>'+esc(p.name || t("namePh"))+'</h1>';
+  if(p.title) h += '<div class="role">'+esc(p.title)+'</div>';
+  var c = contactParts(d);
+  if(c.length) h += '<div class="contact">'+c.map(function(x){return '<span>'+esc(x)+'</span>';}).join("")+'</div>';
+  h += '</div>';
+  if(d.summary.trim()) h += '<section><h2>'+esc(t("cvSummary"))+'</h2><p>'+esc(d.summary.trim())+'</p></section>';
+  var jobs = d.experience.filter(function(j){return j.role||j.company||bulletsOf(j).length;});
+  if(jobs.length){
+    h += '<section><h2>'+esc(t("cvExperience"))+'</h2>';
+    jobs.forEach(function(j){
+      h += '<div class="job"><div class="jobhead"><div><span class="jobtitle">'+esc(j.role)+'</span>' +
+        (j.company ? ' <span class="company">· '+esc(j.company)+'</span>' : '') +
+        (j.location ? ' <span class="meta">· '+esc(j.location)+'</span>' : '') +
+        '</div><div class="dates">'+esc(dateRange(j))+'</div></div>';
+      var bs = bulletsOf(j);
+      if(bs.length) h += '<ul>'+bs.map(function(b){return '<li>'+esc(b)+'</li>';}).join("")+'</ul>';
+      h += '</div>';
+    });
+    h += '</section>';
+  }
+  var edu = d.education.filter(function(e){return e.degree||e.school;});
+  if(edu.length){
+    h += '<section><h2>'+esc(t("cvEducation"))+'</h2>';
+    edu.forEach(function(e){
+      h += '<div class="job"><div class="jobhead"><div><span class="jobtitle">'+esc(e.degree)+'</span>' +
+        (e.school ? ' <span class="company">· '+esc(e.school)+'</span>' : '') +
+        (e.location ? ' <span class="meta">· '+esc(e.location)+'</span>' : '') +
+        '</div><div class="dates">'+esc(dateRange(e))+'</div></div>' +
+        (e.details ? '<p class="meta">'+esc(e.details)+'</p>' : '') + '</div>';
+    });
+    h += '</section>';
+  }
+  if(d.skills.length) h += '<section><h2>'+esc(t("cvSkills"))+'</h2><p class="skills">'+d.skills.map(esc).join(" · ")+'</p></section>';
+  var langs = d.languages.filter(function(l){return l.name;});
+  if(langs.length) h += '<section><h2>'+esc(t("cvLanguages"))+'</h2><p>'+
+    langs.map(function(l){return esc(l.name)+' ('+esc(t("levels")[l.level])+')';}).join(" · ")+'</p></section>';
+  var certs = d.certifications.filter(function(x){return x.name;});
+  if(certs.length) h += '<section><h2>'+esc(t("cvCerts"))+'</h2>' +
+    certs.map(function(x){ return '<p><strong>'+esc(x.name)+'</strong>'+
+      (x.issuer?' · '+esc(x.issuer):'')+(x.year?' · '+esc(x.year):'')+'</p>'; }).join("") + '</section>';
+  var projs = d.projects.filter(function(x){return x.name;});
+  if(projs.length) h += '<section><h2>'+esc(t("cvProjects"))+'</h2>' +
+    projs.map(function(x){ return '<div class="job"><span class="jobtitle">'+esc(x.name)+'</span>'+
+      (x.link?' <span class="meta">· '+esc(x.link)+'</span>':'')+
+      (x.desc?'<p>'+esc(x.desc)+'</p>':'')+'</div>'; }).join("") + '</section>';
+  var links = d.links.filter(function(x){return x.url;});
+  if(links.length) h += '<section><h2>'+esc(t("cvLinks"))+'</h2><p>'+
+    links.map(function(x){return esc((x.label?x.label+": ":"")+x.url);}).join(" · ")+'</p></section>';
+  h += '</div>';
+  var sheet = document.getElementById("sheet");
+  sheet.innerHTML = h;
+  scaleSheet();
+}
+function scaleSheet(){
+  var wrap = document.getElementById("sheetWrap"), sheet = document.getElementById("sheet");
+  if(!wrap || !sheet) return;
+  sheet.style.transform = "none";
+  var avail = wrap.clientWidth - 24;
+  var scale = Math.min(1, avail / 794);
+  var cv = sheet.querySelector(".cv");
+  var height = cv ? cv.offsetHeight : 1123;
+  sheet.style.transform = "scale(" + scale + ")";
+  sheet.style.height = height + "px";
+  wrap.style.height = (height * scale + 44) + "px";
+  /* page break guides + page count */
+  $all(".pagebreak", sheet).forEach(function(el){ el.remove(); });
+  var pages = Math.max(1, Math.ceil(height / 1123));
+  for(var i=1;i<pages;i++){
+    var pb = document.createElement("div");
+    pb.className = "pagebreak"; pb.style.top = (i*1123) + "px";
+    pb.innerHTML = "<span>" + esc(t("pageBreak")) + " " + i + "</span>";
+    sheet.appendChild(pb);
+  }
+  document.getElementById("pvPages").textContent = "A4 · " + pages + " " + (pages===1 ? t("page") : t("pages"));
+  sheet._pages = pages;
+}
+function refresh(){ renderPreview(); renderAnalysis(); save(); }
+
+/* ================= ATS ================= */
+var ACTION_VERBS = ("liderei reduzi criei implantei automatizei treinei migrei desenvolvi gerenciei coordenei aumentei melhorei otimizei construi construí lancei entreguei negociei vendi atendi resolvi organizei planejei analisei projetei mantive suportei ensinei escrevi produzi captei recuperei economizei acelerei padronizei documentei testei validei montei instalei configurei administrei supervisionei " +
+ "led cut built created launched delivered managed designed developed improved increased reduced automated trained migrated negotiated sold resolved organized planned analyzed wrote produced tested deployed implemented coordinated achieved grew saved streamlined " +
+ "lideré reduje creé implementé automaticé formé migré desarrollé gestioné coordiné aumenté mejoré optimicé construí lancé entregué negocié vendí atendí resolví organicé planifiqué analicé diseñé mantuve enseñé escribí produje capté recuperé ahorré aceleré documenté probé instalé configuré administré").split(/\s+/);
+function atsChecks(){
+  var d = D(), p = d.personal;
+  var jobs = d.experience.filter(function(j){return j.role||j.company;});
+  var allBullets = [];
+  jobs.forEach(function(j){ allBullets = allBullets.concat(bulletsOf(j)); });
+  var summaryWords = d.summary.trim() ? d.summary.trim().split(/\s+/).length : 0;
+  var verbHits = allBullets.filter(function(b){
+    var first = b.toLowerCase().replace(/[^a-zà-ÿ]/gi," ").trim().split(/\s+/)[0] || "";
+    return ACTION_VERBS.indexOf(first) >= 0;
+  }).length;
+  var sheet = document.getElementById("sheet");
+  var pages = sheet && sheet._pages ? sheet._pages : 1;
+  function st(ok, partial){ return ok ? "ok" : (partial ? "warn" : "bad"); }
+  return [
+    {key:"ats_name", pts:6, status:st(p.name.trim().length>=3), section:"personal"},
+    {key:"ats_title", pts:6, status:st(p.title.trim().length>=3), section:"personal"},
+    {key:"ats_email", pts:8, status:st(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email.trim())), section:"personal"},
+    {key:"ats_phone", pts:6, status:st(p.phone.replace(/\D/g,"").length>=8), section:"personal"},
+    {key:"ats_location", pts:4, status:st(p.location.trim().length>=2), section:"personal"},
+    {key:"ats_link", pts:4, status:st(!!(p.linkedin.trim()||p.website.trim()||p.github.trim())), section:"personal"},
+    {key:"ats_summary", pts:10, status:st(summaryWords>=40&&summaryWords<=120, summaryWords>=15), section:"summary"},
+    {key:"ats_exp", pts:10, status:st(jobs.length>=1), section:"experience"},
+    {key:"ats_dates", pts:6, status:st(jobs.length>0 && jobs.every(function(j){return !!j.start;})), section:"experience"},
+    {key:"ats_bullets", pts:8, status:st(jobs.length>0 && jobs.every(function(j){return bulletsOf(j).length>=3;}), allBullets.length>=3), section:"experience"},
+    {key:"ats_numbers", pts:8, status:st(allBullets.filter(function(b){return /\d/.test(b);}).length>=2, allBullets.some(function(b){return /\d/.test(b);})), section:"experience"},
+    {key:"ats_verbs", pts:6, status:st(allBullets.length>0 && verbHits/allBullets.length>=0.5, verbHits>0), section:"experience"},
+    {key:"ats_skills", pts:8, status:st(d.skills.length>=6, d.skills.length>=3), section:"skills"},
+    {key:"ats_education", pts:4, status:st(d.education.some(function(e){return e.degree||e.school;})), section:"education"},
+    {key:"ats_languages", pts:3, status:st(d.languages.some(function(l){return l.name;})), section:"languages"},
+    {key:"ats_extra", pts:3, status:st(d.certifications.some(function(c){return c.name;})||d.projects.some(function(x){return x.name;})), section:"certs"},
+    {key:"ats_length", pts:0, status:st(pages<=2, pages===3), section:"design", bonus:true}
+  ];
+}
+function atsScore(checks){
+  var got = 0, total = 0;
+  checks.forEach(function(c){
+    total += c.pts;
+    got += c.status==="ok" ? c.pts : c.status==="warn" ? c.pts/2 : 0;
+  });
+  return total ? Math.round(got/total*100) : 0;
+}
+function renderAnalysis(){
+  var body = document.getElementById("atsBody");
+  if(!body) return;
+  var checks = atsChecks(), score = atsScore(checks);
+  var verdict = score>=85 ? t("atsGreat") : score>=65 ? t("atsGood") : score>=40 ? t("atsMid") : t("atsLow");
+  var color = score>=65 ? "var(--green)" : score>=40 ? "var(--amber)" : "var(--red)";
+  var circ = 2*Math.PI*30, dash = circ*score/100;
+  var h = '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">'+esc(t("atsIntro"))+'</p>' +
+    '<div class="scorewrap"><svg class="ring" width="76" height="76" viewBox="0 0 76 76">' +
+    '<circle cx="38" cy="38" r="30" fill="none" stroke="var(--line)" stroke-width="8"/>' +
+    '<circle cx="38" cy="38" r="30" fill="none" stroke="'+color+'" stroke-width="8" stroke-linecap="round" ' +
+    'stroke-dasharray="'+dash.toFixed(1)+' '+circ.toFixed(1)+'" transform="rotate(-90 38 38)"/>' +
+    '<text x="38" y="44" text-anchor="middle" font-size="19" font-weight="700" fill="var(--ink)">'+score+'</text></svg>' +
+    '<div><div class="verdict">'+esc(verdict)+'</div><div class="vsub">'+score+' / 100</div></div></div>';
+  checks.forEach(function(c){
+    var info = t(c.key);
+    h += '<div class="checkrow"><span class="ic '+c.status+'">'+(c.status==="ok"?ICONS.check:c.status==="warn"?ICONS.warn:ICONS.x)+'</span>' +
+      '<div class="tx"><b>'+esc(info[0])+'</b><p>'+esc(info[1])+'</p>' +
+      (c.status!=="ok" ? '<button type="button" class="fix" data-goto="'+c.section+'">'+esc(t("fixIt"))+' →</button>' : '') +
+      '</div><span class="pts">'+(c.bonus?"":(c.status==="ok"?c.pts:c.status==="warn"?(c.pts/2):0)+"/"+c.pts)+'</span></div>';
+  });
+  body.innerHTML = h;
+}
+
+/* ================= job match ================= */
+var STOPWORDS = {};
+("a o e de da do das dos em no na nos nas por pelo pela pelos pelas para com sem que se ao aos à às um uma uns umas como mais mas ou já foi são ser ter seu sua seus suas este esta isso esse essa nosso nossa você voces vocês ele ela eles elas também muito sobre entre quando onde quem qual quais anos ano experiência experiencia conhecimento conhecimentos habilidade habilidades trabalho trabalhar equipe empresa vaga cargo requisitos desejável diferencial atuação atividades responsabilidades oferecemos benefícios regime modelo híbrido remoto presencial salário contratação início " +
+ "the and or of to in for with on at by an be is are will you your we our this that from as have has not but who what when where years year experience knowledge skills work working team company job role requirements plus strong ability including etc " +
+ "el la los las de del en y o un una unos unas para con sin que se al es son ser su sus este esta esto ese esa nuestro nuestra usted años año experiencia conocimiento conocimientos habilidades trabajo trabajar equipo empresa puesto requisitos deseable actividades responsabilidades ofrecemos beneficios modelo híbrido remoto presencial salario").split(/\s+/).forEach(function(w){ STOPWORDS[w]=1; });
+function normWord(w){ return w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function analyzeJob(text){
+  var freq = {};
+  var words = text.toLowerCase().match(/[a-zà-ÿ0-9][a-zà-ÿ0-9+#.\/-]{1,30}/gi) || [];
+  words.forEach(function(w){
+    var clean = w.replace(/[.\/-]+$/,"");
+    if(clean.length<3) return;
+    if(STOPWORDS[clean] || STOPWORDS[normWord(clean)]) return;
+    if(/^\d+$/.test(clean)) return;
+    freq[clean] = (freq[clean]||0)+1;
+  });
+  /* bigrams of adjacent meaningful words */
+  var seq = (text.toLowerCase().match(/[a-zà-ÿ0-9][a-zà-ÿ0-9+#.\/-]{1,30}/gi) || [])
+    .map(function(w){return w.replace(/[.\/-]+$/,"");});
+  for(var i=0;i<seq.length-1;i++){
+    var a=seq[i], b=seq[i+1];
+    if(a.length<3||b.length<3) continue;
+    if(STOPWORDS[a]||STOPWORDS[b]) continue;
+    var bg = a+" "+b;
+    freq[bg] = (freq[bg]||0)+1.5;
+  }
+  var resumeNorm = " " + normWord(resumePlainText(D())) + " ";
+  var ranked = Object.keys(freq).sort(function(x,y){return freq[y]-freq[x];}).slice(0,40);
+  var have = [], miss = [];
+  ranked.forEach(function(k){
+    if(resumeNorm.indexOf(normWord(k)) >= 0) have.push(k); else miss.push(k);
+  });
+  var totalW = 0, haveW = 0;
+  ranked.forEach(function(k){ totalW += freq[k]; if(have.indexOf(k)>=0) haveW += freq[k]; });
+  return {have:have.slice(0,18), miss:miss.slice(0,18),
+    score: totalW ? Math.round(haveW/totalW*100) : 0};
+}
+function renderMatch(m){
+  var body = document.getElementById("matchBody");
+  if(!body) return;
+  if(!m){ body.innerHTML = ""; return; }
+  body.innerHTML =
+    '<div class="matchbar"><i style="width:'+m.score+'%"></i></div>' +
+    '<p style="margin:2px 0 4px"><strong style="font-size:20px">'+m.score+'%</strong> '+esc(t("matchScore"))+'</p>' +
+    (m.have.length ? '<p style="font-weight:600;font-size:13px;margin:12px 0 0">'+esc(t("haveKw"))+'</p><div class="chips">'+
+      m.have.map(function(k){return '<span class="chip have">'+esc(k)+'</span>';}).join("")+'</div>' : '') +
+    (m.miss.length ? '<p style="font-weight:600;font-size:13px;margin:14px 0 0">'+esc(t("missKw"))+'</p><div class="chips">'+
+      m.miss.map(function(k){return '<button type="button" class="chip miss" data-addskill="'+esc(k)+'">+ '+esc(k)+'</button>';}).join("")+'</div>' +
+      '<p style="font-size:12px;color:var(--muted);margin-top:8px">'+esc(t("missHint"))+'</p>' : '');
+}
+
+/* ================= export ================= */
+function download(blob, filename){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast(t("downloaded"));
+}
+function fileBase(){
+  var n = (D().personal.name || "curriculo").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  return n || "curriculo";
+}
+function hexRgb(hex){
+  var m = /^#?([0-9a-f]{6})$/i.exec(hex||"");
+  if(!m) return [109,79,194];
+  var n = parseInt(m[1],16);
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+/* PDF with real selectable text, drawn line by line (mirrors the chosen template) */
+function buildPdf(d, letterMode){
+  var jsPDF = window.jspdf.jsPDF;
+  var doc = new jsPDF({unit:"mm", format:"a4"});
+  var W = 210, H = 297, M = 16, CW = W - M*2;
+  var accent = hexRgb(d.design.accent);
+  var fontFamily = d.design.font === "sans" ? "helvetica" : "times";
+  var base = d.design.size === "s" ? 10 : d.design.size === "l" ? 11.5 : 10.7;
+  var lh = d.design.density === "dense" ? 1.32 : d.design.density === "airy" ? 1.6 : 1.45;
+  var y = M;
+  function ensure(h){ if(y + h > H - M){ doc.addPage(); y = M; } }
+  function setFont(style, size, color){
+    doc.setFont(fontFamily, style); doc.setFontSize(size);
+    doc.setTextColor(color[0], color[1], color[2]);
+  }
+  function wrap(text, size, style, width){
+    doc.setFont(fontFamily, style); doc.setFontSize(size);
+    return doc.splitTextToSize(String(text), width || CW);
+  }
+  function para(text, opts){
+    opts = opts || {};
+    var size = opts.size || base, style = opts.style || "normal";
+    var color = opts.color || [28,28,28];
+    var indent = opts.indent || 0;
+    var lines = wrap(text, size, style, CW - indent);
+    var lineH = size * 0.3528 * lh;
+    lines.forEach(function(line){
+      ensure(lineH);
+      setFont(style, size, color);
+      doc.text(line, M + indent, y + size*0.3528);
+      y += lineH;
+    });
+    if(opts.after) y += opts.after;
+  }
+  function heading(text){
+    y += 5; ensure(10);
+    var color = (d.design.template==="modern"||d.design.template==="exec") ? accent :
+      d.design.template==="minimal" ? [120,120,120] : [28,28,28];
+    setFont("bold", base*0.92, color);
+    doc.text(text.toUpperCase(), M, y + base*0.33);
+    y += 1.6;
+    doc.setDrawColor(color[0],color[1],color[2]);
+    doc.setLineWidth(d.design.template==="classic" ? 0.45 : 0.3);
+    doc.line(M, y, W-M, y);
+    y += 4.2;
+  }
+  var p = d.personal;
+  if(letterMode){
+    para(p.name || "", {size:base*1.5, style:"bold", after:1});
+    if(p.title) para(p.title, {color:accent, style:"bold", after:1});
+    var cc = contactParts(d);
+    if(cc.length) para(cc.join("  ·  "), {size:base*0.88, color:[80,80,80], after:8});
+    String(d.letter.body||"").split(/\n\s*\n/).forEach(function(block){
+      block.split("\n").forEach(function(line){ if(line.trim()) para(line.trim(), {after:0.6}); });
+      y += 3.4;
+    });
+    return doc;
+  }
+  /* header */
+  if(d.design.template === "exec"){
+    doc.setFillColor(accent[0],accent[1],accent[2]);
+    doc.rect(0, 0, W, 42, "F");
+    y = 13;
+    setFont("bold", base*2.1, [255,255,255]);
+    doc.text(p.name || t("namePh"), M, y + base*0.72); y += base*0.95;
+    if(p.title){ setFont("bold", base*1.12, [240,240,255]); doc.text(p.title, M, y + base*0.4); y += base*0.62; }
+    var c0 = contactParts(d);
+    if(c0.length){ setFont("normal", base*0.88, [235,235,245]);
+      doc.text(wrap(c0.join("  ·  "), base*0.88, "normal"), M, y + base*0.32); }
+    y = 50;
+  } else {
+    var center = d.design.template === "classic";
+    var nameLines = wrap(p.name || t("namePh"), base*2.05, "bold");
+    nameLines.forEach(function(line){
+      setFont("bold", base*2.05, [28,28,28]);
+      doc.text(line, center ? W/2 : M, y + base*0.72, center ? {align:"center"} : undefined);
+      y += base*0.92;
+    });
+    if(p.title){
+      var tc = d.design.template==="modern" ? accent : d.design.template==="minimal" ? [100,100,100] : [28,28,28];
+      setFont("bold", base*1.14, tc);
+      doc.text(p.title, center ? W/2 : M, y + base*0.4, center ? {align:"center"} : undefined);
+      y += base*0.66;
+    }
+    var c1 = contactParts(d);
+    if(c1.length){
+      var cl = wrap(c1.join("  ·  "), base*0.88, "normal");
+      cl.forEach(function(line){
+        setFont("normal", base*0.88, [80,80,80]);
+        doc.text(line, center ? W/2 : M, y + base*0.32, center ? {align:"center"} : undefined);
+        y += base*0.52;
+      });
+    }
+    if(d.design.template === "modern"){
+      y += 2; doc.setDrawColor(accent[0],accent[1],accent[2]); doc.setLineWidth(0.9);
+      doc.line(M, y, W-M, y); y += 2;
+    }
+  }
+  if(d.summary.trim()){ heading(t("cvSummary")); para(d.summary.trim()); }
+  var jobs = d.experience.filter(function(j){return j.role||j.company||bulletsOf(j).length;});
+  if(jobs.length){
+    heading(t("cvExperience"));
+    jobs.forEach(function(j){
+      ensure(12);
+      var titleLine = [j.role, j.company].filter(Boolean).join(" · ") + (j.location ? " · " + j.location : "");
+      var dates = dateRange(j);
+      setFont("bold", base*1.04, [28,28,28]);
+      var tl = wrap(titleLine, base*1.04, "bold", CW - (dates ? 42 : 0));
+      doc.text(tl[0] || "", M, y + base*0.37);
+      if(dates){ setFont("normal", base*0.88, [90,90,90]);
+        doc.text(dates, W-M, y + base*0.37, {align:"right"}); }
+      y += base*0.58;
+      for(var i=1;i<tl.length;i++){ setFont("bold", base*1.04, [28,28,28]);
+        doc.text(tl[i], M, y + base*0.37); y += base*0.58; }
+      bulletsOf(j).forEach(function(b){
+        var lines = wrap(b, base, "normal", CW - 6);
+        lines.forEach(function(line, li){
+          ensure(base*0.3528*lh);
+          setFont("normal", base, [28,28,28]);
+          if(li===0) doc.text("•", M + 1.2, y + base*0.3528);
+          doc.text(line, M + 6, y + base*0.3528);
+          y += base*0.3528*lh;
+        });
+        y += 0.7;
+      });
+      y += 3;
+    });
+  }
+  var edu = d.education.filter(function(e){return e.degree||e.school;});
+  if(edu.length){
+    heading(t("cvEducation"));
+    edu.forEach(function(e){
+      ensure(10);
+      var line = [e.degree, e.school].filter(Boolean).join(" · ") + (e.location ? " · " + e.location : "");
+      var dates = dateRange(e);
+      setFont("bold", base*1.02, [28,28,28]);
+      doc.text(wrap(line, base*1.02, "bold", CW - (dates?42:0))[0] || "", M, y + base*0.37);
+      if(dates){ setFont("normal", base*0.88, [90,90,90]);
+        doc.text(dates, W-M, y + base*0.37, {align:"right"}); }
+      y += base*0.58;
+      if(e.details) para(e.details, {color:[80,80,80], size:base*0.94});
+      y += 2.4;
+    });
+  }
+  if(d.skills.length){ heading(t("cvSkills")); para(d.skills.join("  ·  ")); }
+  var langs = d.languages.filter(function(l){return l.name;});
+  if(langs.length){ heading(t("cvLanguages"));
+    para(langs.map(function(l){return l.name+" ("+t("levels")[l.level]+")";}).join("  ·  ")); }
+  var certs = d.certifications.filter(function(x){return x.name;});
+  if(certs.length){ heading(t("cvCerts"));
+    certs.forEach(function(x){ para([x.name,x.issuer,x.year].filter(Boolean).join(" · "), {after:1.2}); }); }
+  var projs = d.projects.filter(function(x){return x.name;});
+  if(projs.length){ heading(t("cvProjects"));
+    projs.forEach(function(x){
+      para(x.name + (x.link ? " · " + x.link : ""), {style:"bold", after:0.4});
+      if(x.desc) para(x.desc, {after:2});
+    }); }
+  var links = d.links.filter(function(x){return x.url;});
+  if(links.length){ heading(t("cvLinks"));
+    para(links.map(function(x){return (x.label?x.label+": ":"")+x.url;}).join("  ·  ")); }
+  doc.setProperties({title:(p.name||"")+" — "+(p.title||"CV"), author:p.name||""});
+  return doc;
+}
+function exportPdf(letterMode){
+  var doc = buildPdf(D(), letterMode);
+  download(doc.output("blob"), fileBase() + (letterMode ? "-carta.pdf" : "-curriculo.pdf"));
+}
+/* DOCX: minimal hand-built Office Open XML via JSZip */
+function xmlEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function docxParagraphs(d, letterMode){
+  var paras = []; /* {text, bold, size(half-points), color, align, spaceAfter(twips), caps} */
+  var p = d.personal, accentHex = (d.design.accent||"#6d4fc2").replace("#","");
+  function add(text, o){ o = o||{}; o.text = text; paras.push(o); }
+  function heading(text){
+    add(text.toUpperCase(), {bold:true, size:22, color:(d.design.template==="modern"||d.design.template==="exec")?accentHex:"1C1C1C",
+      spaceBefore:280, spaceAfter:120, border:true});
+  }
+  add(p.name || t("namePh"), {bold:true, size:44, spaceAfter:40, align:d.design.template==="classic"?"center":null});
+  if(p.title) add(p.title, {bold:true, size:26, color:d.design.template==="modern"?accentHex:"333333", spaceAfter:80, align:d.design.template==="classic"?"center":null});
+  var c = contactParts(d);
+  if(c.length) add(c.join("  ·  "), {size:19, color:"505050", spaceAfter:160, align:d.design.template==="classic"?"center":null});
+  if(letterMode){
+    String(d.letter.body||"").split(/\n\s*\n/).forEach(function(block){
+      block.split("\n").forEach(function(line){ if(line.trim()) add(line.trim(), {size:22, spaceAfter:60}); });
+      add("", {size:22, spaceAfter:120});
+    });
+    return paras;
+  }
+  if(d.summary.trim()){ heading(t("cvSummary")); add(d.summary.trim(), {size:22, spaceAfter:80}); }
+  var jobs = d.experience.filter(function(j){return j.role||j.company||bulletsOf(j).length;});
+  if(jobs.length){ heading(t("cvExperience"));
+    jobs.forEach(function(j){
+      add([j.role,j.company].filter(Boolean).join(" · ") + (j.location?" · "+j.location:"") +
+        (dateRange(j)?"  ("+dateRange(j)+")":""), {bold:true, size:23, spaceAfter:40, spaceBefore:140});
+      bulletsOf(j).forEach(function(b){ add("•  " + b, {size:22, spaceAfter:40, indent:360}); });
+    }); }
+  var edu = d.education.filter(function(e){return e.degree||e.school;});
+  if(edu.length){ heading(t("cvEducation"));
+    edu.forEach(function(e){
+      add([e.degree,e.school].filter(Boolean).join(" · ") + (e.location?" · "+e.location:"") +
+        (dateRange(e)?"  ("+dateRange(e)+")":""), {bold:true, size:23, spaceAfter:40, spaceBefore:120});
+      if(e.details) add(e.details, {size:21, color:"505050", spaceAfter:60});
+    }); }
+  if(d.skills.length){ heading(t("cvSkills")); add(d.skills.join("  ·  "), {size:22, spaceAfter:80}); }
+  var langs = d.languages.filter(function(l){return l.name;});
+  if(langs.length){ heading(t("cvLanguages"));
+    add(langs.map(function(l){return l.name+" ("+t("levels")[l.level]+")";}).join("  ·  "), {size:22, spaceAfter:80}); }
+  var certs = d.certifications.filter(function(x){return x.name;});
+  if(certs.length){ heading(t("cvCerts"));
+    certs.forEach(function(x){ add([x.name,x.issuer,x.year].filter(Boolean).join(" · "), {size:22, spaceAfter:50}); }); }
+  var projs = d.projects.filter(function(x){return x.name;});
+  if(projs.length){ heading(t("cvProjects"));
+    projs.forEach(function(x){
+      add(x.name + (x.link?" · "+x.link:""), {bold:true, size:23, spaceAfter:30, spaceBefore:120});
+      if(x.desc) add(x.desc, {size:22, spaceAfter:60});
+    }); }
+  var links = d.links.filter(function(x){return x.url;});
+  if(links.length){ heading(t("cvLinks"));
+    add(links.map(function(x){return (x.label?x.label+": ":"")+x.url;}).join("  ·  "), {size:22, spaceAfter:80}); }
+  return paras;
+}
+function buildDocxBlob(d, letterMode){
+  var paras = docxParagraphs(d, letterMode);
+  var fontName = d.design.font === "sans" ? "Calibri" : "Georgia";
+  var body = paras.map(function(o){
+    var pPr = "";
+    if(o.align) pPr += '<w:jc w:val="'+o.align+'"/>';
+    if(o.indent) pPr += '<w:ind w:left="'+o.indent+'" w:hanging="180"/>';
+    pPr += '<w:spacing w:before="'+(o.spaceBefore||0)+'" w:after="'+(o.spaceAfter||0)+'" w:line="300" w:lineRule="auto"/>';
+    if(o.border) pPr += '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="CCCCCC"/></w:pBdr>';
+    var rPr = '<w:rFonts w:ascii="'+fontName+'" w:hAnsi="'+fontName+'"/>' +
+      (o.bold ? "<w:b/>" : "") +
+      '<w:sz w:val="'+(o.size||22)+'"/><w:color w:val="'+(o.color||"1C1C1C")+'"/>';
+    return '<w:p><w:pPr>'+pPr+'</w:pPr><w:r><w:rPr>'+rPr+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(o.text)+'</w:t></w:r></w:p>';
+  }).join("");
+  var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="907" w:right="907" w:bottom="907" w:left="907"/></w:sectPr>' +
+    '</w:body></w:document>';
+  var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  var zip = new JSZip();
+  zip.file("[Content_Types].xml", contentTypes);
+  zip.file("_rels/.rels", rels);
+  zip.file("word/document.xml", documentXml);
+  return zip.generateAsync({type:"blob",
+    mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function exportDocx(letterMode){
+  buildDocxBlob(D(), letterMode).then(function(blob){
+    download(blob, fileBase() + (letterMode ? "-carta.docx" : "-curriculo.docx"));
+  });
+}
+function exportTxt(letterMode){
+  var text = letterMode
+    ? (D().personal.name + "\n" + (D().personal.title||"") + "\n" + contactParts(D()).join(" | ") + "\n\n" + (D().letter.body||""))
+    : resumePlainText(D());
+  download(new Blob([text], {type:"text/plain;charset=utf-8"}),
+    fileBase() + (letterMode ? "-carta.txt" : "-curriculo.txt"));
+}
+function exportJson(){
+  var payload = {app:"BambuCurrículo", version:1, exportedAt:new Date().toISOString(),
+    name:activeVersion().name, data:D()};
+  download(new Blob([JSON.stringify(payload,null,2)], {type:"application/json"}),
+    fileBase() + "-backup.json");
+}
+
+/* ================= modal ================= */
+function openModal(html){
+  document.getElementById("modalBox").innerHTML = html;
+  document.getElementById("overlay").classList.add("open");
+}
+function closeModal(){ document.getElementById("overlay").classList.remove("open"); }
+
+/* ================= cover letter ================= */
+function letterDraft(){
+  var d = D(), p = d.personal, L = d.letter;
+  var skills = d.skills.slice(0,4).join(", ");
+  function fill(s){ return s.replace("{role}", L.role || p.title || "—")
+    .replace("{company}", L.company || "—")
+    .replace("{title}", p.title || "—")
+    .replace("{skills}", skills || "—"); }
+  var dear = L.recipient ? t("letterDearTo") + " " + L.recipient + "," : t("letterDear") + ",";
+  return dear + "\n\n" + fill(t("letterP1")) + "\n\n" + fill(t("letterP2")) + "\n\n" +
+    t("letterP3") + "\n\n" + t("letterSign") + "\n" + (p.name||"") +
+    (p.phone ? "\n" + p.phone : "") + (p.email ? "\n" + p.email : "");
+}
+function openLetter(){
+  var d = D(), L = d.letter;
+  openModal(
+    '<h3>'+esc(t("letterTitle"))+'</h3><p class="sub">'+esc(t("letterHint"))+'</p>' +
+    '<div class="grid2">' +
+    field("letterCompany", '<input type="text" id="ltCompany" value="'+esc(L.company)+'">') +
+    field("letterRole", '<input type="text" id="ltRole" value="'+esc(L.role)+'">') +
+    '</div>' +
+    field("letterRecipient", '<input type="text" id="ltRecipient" value="'+esc(L.recipient)+'">') +
+    '<div class="field"><label class="f">'+esc(t("letterBody"))+'</label>' +
+    '<textarea id="ltBody" style="min-height:260px">'+esc(L.body)+'</textarea></div>' +
+    '<div class="row" style="justify-content:space-between">' +
+    '<button type="button" class="btn" id="ltDraft">'+ICONS.spark+" "+esc(t("letterDraft"))+'</button>' +
+    '<span style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button type="button" class="btn" data-ltexport="txt">TXT</button>' +
+    '<button type="button" class="btn" data-ltexport="docx">Word</button>' +
+    '<button type="button" class="btn violet" data-ltexport="pdf">'+ICONS.dl+" PDF</button>" +
+    '<button type="button" class="btn" id="ltClose">'+esc(t("close"))+'</button>' +
+    '</span></div>'
+  );
+  function sync(){
+    L.company = document.getElementById("ltCompany").value;
+    L.role = document.getElementById("ltRole").value;
+    L.recipient = document.getElementById("ltRecipient").value;
+    L.body = document.getElementById("ltBody").value;
+    save();
+  }
+  ["ltCompany","ltRole","ltRecipient","ltBody"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", sync);
+  });
+  document.getElementById("ltDraft").addEventListener("click", function(){
+    sync();
+    document.getElementById("ltBody").value = letterDraft();
+    sync();
+  });
+  document.getElementById("ltClose").addEventListener("click", function(){ sync(); closeModal(); });
+  $all("[data-ltexport]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      sync();
+      if(!L.body.trim()){ document.getElementById("ltBody").value = letterDraft(); sync(); }
+      var kind = btn.getAttribute("data-ltexport");
+      if(kind==="pdf") exportPdf(true);
+      else if(kind==="docx") exportDocx(true);
+      else exportTxt(true);
+    });
+  });
+}
+
+/* ================= import ================= */
+function extractFromPdf(file){
+  return file.arrayBuffer().then(function(buf){
+    if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    return pdfjsLib.getDocument({data:buf}).promise;
+  }).then(function(pdf){
+    var pages = [];
+    var chain = Promise.resolve();
+    for(var i=1;i<=pdf.numPages;i++){
+      (function(n){
+        chain = chain.then(function(){ return pdf.getPage(n); })
+          .then(function(page){ return page.getTextContent(); })
+          .then(function(tc){
+            var lines = [], cur = "", lastY = null;
+            tc.items.forEach(function(it){
+              var yPos = Math.round(it.transform[5]);
+              if(lastY !== null && Math.abs(yPos-lastY) > 2){ lines.push(cur.trim()); cur = ""; }
+              cur += it.str + " ";
+              lastY = yPos;
+            });
+            if(cur.trim()) lines.push(cur.trim());
+            pages.push(lines.filter(Boolean).join("\n"));
+          });
+      })(i);
+    }
+    return chain.then(function(){ return pages.join("\n"); });
+  });
+}
+function extractFromDocx(file){
+  return JSZip.loadAsync(file).then(function(zip){
+    var f = zip.file("word/document.xml");
+    if(!f) throw new Error("no document.xml");
+    return f.async("string");
+  }).then(function(xml){
+    var doc = new DOMParser().parseFromString(xml, "text/xml");
+    var paras = doc.getElementsByTagName("w:p"), out = [];
+    for(var i=0;i<paras.length;i++){
+      var texts = paras[i].getElementsByTagName("w:t"), line = "";
+      for(var j=0;j<texts.length;j++) line += texts[j].textContent;
+      if(line.trim()) out.push(line.trim());
+    }
+    return out.join("\n");
+  });
+}
+function detectFields(text){
+  var found = {};
+  var email = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if(email) found.email = email[0];
+  var phone = text.match(/(\+?\d{1,3}[\s.-]?)?(\(?\d{2,3}\)?[\s.-]?)?\d{4,5}[\s.-]\d{4}/);
+  if(phone) found.phone = phone[0].trim();
+  var linkedin = text.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i);
+  if(linkedin) found.linkedin = linkedin[0];
+  var github = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9\-_]+/i);
+  if(github) found.github = github[0];
+  var lines = text.split("\n").map(function(x){return x.trim();}).filter(Boolean);
+  for(var i=0;i<Math.min(lines.length,5);i++){
+    var words = lines[i].split(/\s+/);
+    if(words.length>=2 && words.length<=5 && !/@|\d{4}/.test(lines[i]) && lines[i].length<60){
+      found.name = lines[i]; break;
+    }
+  }
+  return found;
+}
+function openImportReview(text){
+  var found = detectFields(text);
+  var rows = Object.keys(found).map(function(k){
+    return "<div><strong>"+esc(t("f"+k.charAt(0).toUpperCase()+k.slice(1)) || k)+":</strong> "+esc(found[k])+"</div>";
+  }).join("");
+  openModal(
+    '<h3>'+esc(t("importTitle"))+'</h3><p class="sub">'+esc(t("importSub"))+'</p>' +
+    (rows ? '<div class="detected"><strong>'+esc(t("detected"))+'</strong>'+rows+'</div>' : '') +
+    '<div class="field"><label class="f">'+esc(t("extractedText"))+'</label>' +
+    '<textarea id="importText">'+esc(text)+'</textarea>' +
+    '<div class="sub">'+esc(t("importNote"))+'</div></div>' +
+    '<div class="row"><button type="button" class="btn" id="impCancel">'+esc(t("cancel"))+'</button>' +
+    '<button type="button" class="btn primary" id="impApply">'+esc(t("apply"))+'</button></div>'
+  );
+  document.getElementById("impCancel").addEventListener("click", closeModal);
+  document.getElementById("impApply").addEventListener("click", function(){
+    var edited = document.getElementById("importText").value;
+    var f2 = detectFields(edited), d = D();
+    ["name","email","phone","linkedin","github"].forEach(function(k){
+      if(f2[k]) d.personal[k] = f2[k];
+    });
+    var lines = edited.split("\n").map(function(x){return x.trim();}).filter(Boolean);
+    var longLines = lines.filter(function(l){ return l.length > 90; });
+    if(longLines.length && !d.summary.trim()) d.summary = longLines[0];
+    d.experience = [{id:uid(), role:"", company:"", location:"", start:"", end:"", current:false,
+      bullets: lines.filter(function(l){ return l !== f2.name; }).join("\n")}];
+    closeModal(); renderEditor(); refresh(); save(true);
+    document.getElementById("card-experience").scrollIntoView({behavior:"smooth"});
+  });
+}
+function handleImportFile(file){
+  var name = file.name.toLowerCase();
+  if(name.endsWith(".json")){
+    file.text().then(function(txt){
+      var parsed = JSON.parse(txt);
+      var data = parsed.data || parsed;
+      if(!data.personal) throw new Error("bad json");
+      var merged = blankData();
+      Object.keys(merged).forEach(function(k){ if(data[k] !== undefined) merged[k] = data[k]; });
+      var v = {id:uid(), name:parsed.name || (t("versionName")+" "+(store.versions.length+1)),
+        updated:Date.now(), data:merged};
+      store.versions.push(v); store.activeId = v.id;
+      renderEditor(); refresh(); save(true); toast(t("jsonImported"));
+    }).catch(function(){ toast(t("importFail")); });
+    return;
+  }
+  var extractor = name.endsWith(".pdf") ? extractFromPdf(file) :
+    name.endsWith(".docx") ? extractFromDocx(file) : null;
+  if(!extractor){ toast(t("importFail")); return; }
+  extractor.then(function(text){
+    if(!text || text.trim().length < 20) throw new Error("empty");
+    openImportReview(text.trim());
+  }).catch(function(){ toast(t("importFail")); });
+}
+
+/* ================= versions ================= */
+function addVersion(data, name){
+  var v = {id:uid(), name:name || (t("versionName")+" "+(store.versions.length+1)),
+    updated:Date.now(), data:data || blankData()};
+  store.versions.push(v); store.activeId = v.id;
+  renderEditor(); refresh(); save(true);
+}
+
+/* ================= language ================= */
+function applyLang(newLang, remember){
+  lang = newLang;
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  if(remember){ try{ localStorage.setItem("bambucurriculo:lang", lang); }catch(e){} }
+  $all(".langs button").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-lang") === lang);
+  });
+  $all("[data-i18n]").forEach(function(el){ el.textContent = t(el.getAttribute("data-i18n")); });
+  document.getElementById("btnExample").innerHTML = ICONS.spark + " " + esc(t("example"));
+  document.getElementById("btnImport").innerHTML = ICONS.up2 + " " + esc(t("importBtn"));
+  document.getElementById("btnLetter").innerHTML = ICONS.mail + " " + esc(t("letter"));
+  document.getElementById("btnExport").innerHTML = ICONS.dl + " " + esc(t("download"));
+    document.getElementById("pvTitle").textContent = t("preview");
+  var tabs = {edit:t("edit"), preview:t("preview"), ats:t("atsTab")};
+  $all("#mobileTabs button").forEach(function(b){ b.textContent = tabs[b.getAttribute("data-tab")]; });
+  document.getElementById("exportMenu").innerHTML =
+    [["pdf","expPdf","expPdfHint"],["docx","expDocx","expDocxHint"],
+     ["txt","expTxt","expTxtHint"],["json","expJson","expJsonHint"]].map(function(x){
+      return '<button type="button" data-export="'+x[0]+'">'+ICONS.doc+'<span>'+esc(t(x[1]))+
+        '<span class="hint">'+esc(t(x[2]))+'</span></span></button>';
+    }).join("");
+  renderEditor(); renderPreview();
+}
+
+/* ================= events ================= */
+function bindEvents(){
+  $all(".langs button").forEach(function(b){
+    b.addEventListener("click", function(){ applyLang(b.getAttribute("data-lang"), true); });
+  });
+  document.getElementById("btnExample").addEventListener("click", function(){
+    var v = activeVersion();
+    v.data = exampleData();
+    if(/^Vers|Version|Versión/.test(v.name)) v.name = t("example") + " — " + t("exName").split(" ")[0];
+    renderEditor(); refresh(); save(true); toast(t("exampleLoaded"));
+  });
+  var fileInput = document.getElementById("fileImport");
+  document.getElementById("btnImport").addEventListener("click", function(){ fileInput.click(); });
+  fileInput.addEventListener("change", function(){
+    if(fileInput.files[0]) handleImportFile(fileInput.files[0]);
+    fileInput.value = "";
+  });
+  document.getElementById("btnLetter").addEventListener("click", openLetter);
+    var menu = document.getElementById("exportMenu");
+  document.getElementById("btnExport").addEventListener("click", function(e){
+    e.stopPropagation(); menu.classList.toggle("open");
+  });
+  document.addEventListener("click", function(){ menu.classList.remove("open"); });
+  menu.addEventListener("click", function(e){
+    var btn = e.target.closest("[data-export]");
+    if(!btn) return;
+    var kind = btn.getAttribute("data-export");
+    menu.classList.remove("open");
+    if(kind==="pdf") exportPdf(false);
+    else if(kind==="docx") exportDocx(false);
+    else if(kind==="txt") exportTxt(false);
+    else exportJson();
+  });
+  document.getElementById("overlay").addEventListener("click", function(e){
+    if(e.target === this) closeModal();
+  });
+  /* mobile tabs */
+  $all("#mobileTabs button").forEach(function(b){
+    b.addEventListener("click", function(){
+      $all("#mobileTabs button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      var tab = b.getAttribute("data-tab");
+      var editor = document.getElementById("editorCol"), preview = document.getElementById("previewCol");
+      if(window.innerWidth <= 1020){
+        editor.classList.toggle("hidden", tab === "preview");
+        preview.classList.toggle("hidden", tab !== "preview");
+        if(tab === "ats"){
+          openCards.ats = true; openCards.match = true; renderEditor();
+          document.getElementById("card-ats").scrollIntoView({behavior:"smooth"});
+        }
+        if(tab === "preview") scaleSheet();
+      }
+    });
+  });
+  window.addEventListener("resize", function(){
+    if(window.innerWidth > 1020){
+      document.getElementById("editorCol").classList.remove("hidden");
+      document.getElementById("previewCol").classList.remove("hidden");
+    }
+    scaleSheet();
+  });
+  /* editor delegation */
+  var editor = document.getElementById("editor");
+  editor.addEventListener("input", function(e){
+    var el = e.target;
+    if(el.id === "jobDesc"){ jobDescText = el.value; return; }
+    if(el.id === "accentCustom"){ D().design.accent = el.value; renderPreview(); save(); return; }
+    var path = el.getAttribute("data-path");
+    if(!path) return;
+    var value = el.type === "checkbox" ? el.checked :
+      path.endsWith(".level") ? parseInt(el.value,10) : el.value;
+    setPath(path, value);
+    if(path.endsWith(".current")) renderEditor();
+    if(path === "summary") updateSummaryCount();
+    renderPreview(); renderAnalysis(); save();
+  });
+  editor.addEventListener("change", function(e){
+    if(e.target.id === "accentCustom"){ renderEditor(); }
+  });
+  editor.addEventListener("keydown", function(e){
+    if(e.target.id === "skillInput" && (e.key === "Enter" || e.key === ",")){
+      e.preventDefault();
+      var val = e.target.value.trim().replace(/,$/,"");
+      if(val && D().skills.indexOf(val) < 0){
+        D().skills.push(val);
+        renderEditor(); refresh();
+        var input = document.getElementById("skillInput");
+        if(input) input.focus();
+      } else e.target.value = "";
+    }
+  });
+  editor.addEventListener("click", function(e){
+    var el;
+    if((el = e.target.closest("[data-card]")) && !e.target.closest(".body")){
+      var id = el.getAttribute("data-card");
+      openCards[id] = !openCards[id];
+      document.getElementById("card-"+id).classList.toggle("closed", !openCards[id]);
+      return;
+    }
+    if((el = e.target.closest("[data-tpl]"))){ D().design.template = el.getAttribute("data-tpl"); renderEditor(); refresh(); return; }
+    if((el = e.target.closest("[data-accent]"))){ D().design.accent = el.getAttribute("data-accent"); renderEditor(); refresh(); return; }
+    if((el = e.target.closest("[data-seg]"))){
+      var parts = el.getAttribute("data-seg").split(":");
+      D().design[parts[0]] = parts[1]; renderEditor(); refresh(); return;
+    }
+    if((el = e.target.closest("[data-add]"))){
+      var list = el.getAttribute("data-add");
+      var blanks = {
+        experience:{id:uid(),role:"",company:"",location:"",start:"",end:"",current:false,bullets:""},
+        education:{id:uid(),degree:"",school:"",location:"",start:"",end:"",details:""},
+        languages:{id:uid(),name:"",level:2},
+        certifications:{id:uid(),name:"",issuer:"",year:""},
+        projects:{id:uid(),name:"",link:"",desc:""},
+        links:{id:uid(),label:"",url:""}
+      };
+      D()[list].push(blanks[list]); renderEditor(); refresh(); return;
+    }
+    if((el = e.target.closest("[data-del]"))){
+      var dp = el.getAttribute("data-del").split(":");
+      D()[dp[0]].splice(parseInt(dp[1],10),1); renderEditor(); refresh(); return;
+    }
+    if((el = e.target.closest("[data-move]"))){
+      var mp = el.getAttribute("data-move").split(":");
+      var arr = D()[mp[0]], idx = parseInt(mp[1],10), to = idx + parseInt(mp[2],10);
+      if(to < 0 || to >= arr.length) return;
+      var tmp = arr[idx]; arr[idx] = arr[to]; arr[to] = tmp;
+      renderEditor(); refresh(); return;
+    }
+    if((el = e.target.closest("[data-skilldel]"))){
+      D().skills.splice(parseInt(el.getAttribute("data-skilldel"),10),1);
+      renderEditor(); refresh(); return;
+    }
+    if((el = e.target.closest("[data-goto]"))){
+      var sec = el.getAttribute("data-goto");
+      openCards[sec] = true; renderEditor();
+      document.getElementById("card-"+sec).scrollIntoView({behavior:"smooth"});
+      return;
+    }
+    if((el = e.target.closest("[data-addskill]"))){
+      var skill = el.getAttribute("data-addskill");
+      var cap = skill.charAt(0).toUpperCase() + skill.slice(1);
+      if(D().skills.map(function(s){return s.toLowerCase();}).indexOf(skill.toLowerCase()) < 0){
+        D().skills.push(cap); toast(t("addedSkill"));
+      }
+      renderEditor(); refresh();
+      if(jobDescText.trim()){ lastMatch = analyzeJob(jobDescText); renderMatch(lastMatch); }
+      return;
+    }
+    if(e.target.closest("#btnMatch")){
+      var jd = document.getElementById("jobDesc");
+      jobDescText = jd.value;
+      if(!jobDescText.trim()){ toast(t("matchEmpty")); return; }
+      lastMatch = analyzeJob(jobDescText);
+      renderMatch(lastMatch);
+      return;
+    }
+    if(e.target.closest("#btnNewVersion")){ addVersion(); return; }
+    if((el = e.target.closest("[data-vopen]"))){
+      store.activeId = el.getAttribute("data-vopen");
+      renderEditor(); refresh(); save(true); return;
+    }
+    if((el = e.target.closest("[data-vdup]"))){
+      var src = store.versions.filter(function(v){return v.id===el.getAttribute("data-vdup");})[0];
+      if(src) addVersion(JSON.parse(JSON.stringify(src.data)), src.name + " (2)");
+      return;
+    }
+    if((el = e.target.closest("[data-vrename]"))){
+      var rv = store.versions.filter(function(v){return v.id===el.getAttribute("data-vrename");})[0];
+      if(rv){
+        openModal('<h3>'+esc(t("rename"))+'</h3>' +
+          '<div class="field"><label class="f">'+esc(t("renamePrompt"))+'</label>' +
+          '<input type="text" id="renameInput" value="'+esc(rv.name)+'"></div>' +
+          '<div class="row"><button type="button" class="btn" id="rnCancel">'+esc(t("cancel"))+'</button>' +
+          '<button type="button" class="btn primary" id="rnOk">'+esc(t("rename"))+'</button></div>');
+        document.getElementById("rnCancel").addEventListener("click", closeModal);
+        document.getElementById("rnOk").addEventListener("click", function(){
+          var val = document.getElementById("renameInput").value.trim();
+          if(val) rv.name = val;
+          closeModal(); renderEditor(); save(true);
+        });
+        document.getElementById("renameInput").focus();
+      }
+      return;
+    }
+    if((el = e.target.closest("[data-vdel]"))){
+      var dv = store.versions.filter(function(v){return v.id===el.getAttribute("data-vdel");})[0];
+      if(dv){
+        openModal('<h3>'+esc(t("del"))+': '+esc(dv.name)+'</h3><p class="sub">'+esc(t("confirmDelete"))+'</p>' +
+          '<div class="row"><button type="button" class="btn" id="delCancel">'+esc(t("cancel"))+'</button>' +
+          '<button type="button" class="btn violet" id="delOk">'+esc(t("del"))+'</button></div>');
+        document.getElementById("delCancel").addEventListener("click", closeModal);
+        document.getElementById("delOk").addEventListener("click", function(){
+          store.versions = store.versions.filter(function(v){return v.id!==dv.id;});
+          if(store.activeId === dv.id) store.activeId = store.versions[0].id;
+          closeModal(); renderEditor(); refresh(); save(true);
+        });
+      }
+      return;
+    }
+  });
+}
+
+/* ================= init ================= */
+lang = detectLang();
+loadStore();
+bindEvents();
+applyLang(lang, false);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(scaleSheet);
+/* hooks for automated verification */
+window.__bambu = {
+  buildPdfBlob:function(){ return buildPdf(D(), false).output("blob"); },
+  buildDocxBlob:function(){ return buildDocxBlob(D(), false); },
+  ats:function(){ var c = atsChecks(); return {score:atsScore(c), checks:c.length}; },
+  match:function(text){ return analyzeJob(text); },
+  loadExample:function(){ activeVersion().data = exampleData(); renderEditor(); refresh(); },
+  plainText:function(){ return resumePlainText(D()); },
+  setLang:function(l){ applyLang(l, false); }
+};
+</script>
+</body>
+</html>
