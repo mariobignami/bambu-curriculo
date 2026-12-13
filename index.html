@@ -740,6 +740,12 @@ function field(labelKey, inner, sub){
     (sub?'<div class="sub">'+esc(sub)+'</div>':'')+'</div>';
 }
 function textInput(path, value, ph, type){
+  /* URL fields are plain text inputs with a URL keyboard: type="url" makes
+     the browser flag perfectly good values like "linkedin.com/in/voce"
+     (no https://) as invalid. Text accepts the bare domain, the www. form
+     and the full https:// form alike. */
+  if(type === "url")
+    return '<input type="text" inputmode="url" autocapitalize="off" spellcheck="false" data-path="'+path+'" value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' autocomplete="off">';
   return '<input type="'+(type||"text")+'" data-path="'+path+'" value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+' autocomplete="off">';
 }
 function itemHead(list, idx, title){
@@ -2013,8 +2019,57 @@ function impParseLanguages(lines){
   });
   return out;
 }
+/* Certifications in a narrow sidebar wrap mid-name, e.g. LinkedIn's
+   "IBM Certified Solution Advisor - IBM" / "Cloud Foundations V2" is ONE
+   certification. Join a line into the previous one when it does not look
+   like the start of a new certification: a new one usually starts with an
+   issuer/vendor (Microsoft, AWS, Jira, Azure...) or with "Certified", while
+   a continuation starts with a descriptor (Cloud, Architect, Associate,
+   Professional...), a version/code, or follows a line that clearly wrapped
+   (ends in a connector/dash segment, or fills the sidebar width). */
+var IMP_CERT_VENDOR_RE = /^(microsoft|aws|amazon|google|ibm|oracle|cisco|github|gitlab|atlassian|jira|azure|kubernetes|docker|linux|comptia|pmi|scrum|itil|salesforce|sap|vmware|red\s?hat|hashicorp|terraform|databricks|snowflake|meta|linkedin|coursera|udemy|alura|dio|exin|peoplecert|axelos|togaf|prince2?|six\s?sigma|lean|kanban|safe|ocp|cka|ckad|cks|pmp|capm|cissp|cism|cisa|ceh|security\+|network\+|a\+)\b/i;
+var IMP_CERT_CONT_RE = /^(cloud|foundations?|architect|administrator|associate|expert|professional|fundamentals?|practitioner|solutions?|developer|engineer(ing)?|specialist|advisor|consultant|analyst|security|data|ai|machine|network(ing)?|devops|platform|infrastructure|operations|management|advanced|essentials|basics|level|version|certification|certificate|badge|credential|for|in|of|de|da|do|em|para|com|and|e|&)\b/i;
+function impJoinCertItems(lines){
+  var items = [], cur = null, prevRaw = "";
+  lines.forEach(function(raw){
+    var line = impStripBullet(raw.trim());
+    if(!line) return;
+    if(cur === null){ cur = line; prevRaw = line; return; }
+    var openParens = (cur.match(/\(/g)||[]).length - (cur.match(/\)/g)||[]).length;
+    var vendorStart = IMP_CERT_VENDOR_RE.test(line);
+    var certifiedStart = /^certified\b/i.test(line);
+    var looksNew = vendorStart || certifiedStart;
+    var strongContinuation =
+      openParens > 0 ||
+      /[,\-–—:\/&]$/.test(prevRaw) ||
+      /\b(and|e|ou|or|com|with|de|da|do|para|to|of|the|em|no|na|por|by|for|in)$/i.test(prevRaw) ||
+      /^[a-zà-ú(]/.test(line) ||
+      /^\(?[A-Z]{1,5}-?\d{2,}\)?$/.test(line) || /* bare code, e.g. (AZ-104) */
+      /^v\d+(\.\d+)?\b/i.test(line); /* bare version, e.g. V2 */
+    /* "... Advisor - IBM" : a dash followed by a single short segment is
+       the start of the product name, which continues on the next line. */
+    var dashSegment = /\s[-–—]\s*\S+$/.test(prevRaw) && prevRaw.length >= 20;
+    /* "... Infrastructure 2024" / "Certified Architect Professional" */
+    var yearThenCertified = /\b(19|20)\d{2}$/.test(prevRaw) && certifiedStart;
+    var descriptorContinuation =
+      IMP_CERT_CONT_RE.test(line) && !vendorStart && prevRaw.length >= 20;
+    /* A line filling the sidebar width wrapped; the next line continues it
+       unless it clearly starts a new certification. */
+    var wrappedLine = prevRaw.length >= 33 && !looksNew;
+    if(strongContinuation || yearThenCertified ||
+       ((dashSegment || descriptorContinuation || wrappedLine) && !looksNew)){
+      cur = /-$/.test(prevRaw) && /^[a-zà-ú]/.test(line) ? cur + line : cur + " " + line;
+    } else {
+      items.push(cur);
+      cur = line;
+    }
+    prevRaw = line;
+  });
+  if(cur) items.push(cur);
+  return items.map(impFixSpacing).filter(Boolean);
+}
 function impParseCerts(lines){
-  return impJoinItems(lines.filter(function(l){ return !impIsContactLine(l); }))
+  return impJoinCertItems(lines.filter(function(l){ return !impIsContactLine(l); }))
     .map(function(item){
       var year = "", issuer = "", name = item;
       var ym = name.match(/[\s(\-–—]((?:19|20)\d{2})\)?\s*$/);
