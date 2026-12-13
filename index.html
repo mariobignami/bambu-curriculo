@@ -50,7 +50,7 @@ header.top{background:var(--green-d);color:#eaf4ec;padding:14px 18px;display:fle
 .toolbar{position:sticky;top:0;z-index:40;background:var(--panel);border-bottom:1px solid var(--line);
   padding:10px 18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);
-  color:var(--ink);border-radius:10px;padding:8px 13px;font-size:13.5px;font-weight:600;min-height:38px}
+  color:var(--ink);border-radius:10px;padding:8px 13px;font-size:13.5px;font-weight:600;min-height:38px;text-decoration:none;cursor:pointer}
 .btn:hover{border-color:var(--green)}
 .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
 .btn.violet{background:var(--violet);border-color:var(--violet);color:#fff}
@@ -347,11 +347,11 @@ footer .spacer{flex:1}
 </header>
 <div class="toolbar">
   <button class="btn" id="btnExample" type="button"></button>
-  <button class="btn" id="btnImport" type="button"></button>
+  <a class="btn" id="btnImport" href="/curriculo/importar-curriculo/"></a>
   <input type="file" id="fileImport" class="hidden" accept=".pdf,.docx,.txt,.json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/json">
   <span class="saved" id="savedAt"></span>
   <div style="flex:1"></div>
-  <button class="btn" id="btnLetter" type="button"></button>
+  <a class="btn" id="btnLetter" href="/curriculo/carta-de-apresentacao/"></a>
   <div class="menuwrap">
     <button class="btn violet" id="btnExport" type="button" aria-haspopup="true"></button>
     <div class="menu" id="exportMenu" role="menu"></div>
@@ -381,6 +381,7 @@ footer .spacer{flex:1}
   <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5726177251340565" data-ad-format="auto" data-full-width-responsive="true"></ins>
   <script>(function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}})();</script>
 </div>
+<!-- bambu:seo-tool -->
 <footer>
   <div class="foot-row">
     <span data-i18n="footPrivacy"></span>
@@ -2904,12 +2905,12 @@ function bindEvents(){
     renderEditor(); refresh(); save(true); toast(t("exampleLoaded"));
   });
   var fileInput = document.getElementById("fileImport");
-  document.getElementById("btnImport").addEventListener("click", function(){ fileInput.click(); });
+  document.getElementById("btnImport").addEventListener("click", function(e){ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); fileInput.click(); bambuPushTool("import"); });
   fileInput.addEventListener("change", function(){
     if(fileInput.files[0]) handleImportFile(fileInput.files[0]);
     fileInput.value = "";
   });
-  document.getElementById("btnLetter").addEventListener("click", openLetter);
+  document.getElementById("btnLetter").addEventListener("click", function(e){ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; e.preventDefault(); openLetter(); bambuPushTool("letter"); });
     var menu = document.getElementById("exportMenu");
   document.getElementById("btnExport").addEventListener("click", function(e){
     e.stopPropagation(); menu.classList.toggle("open");
@@ -2934,6 +2935,7 @@ function bindEvents(){
       $all("#mobileTabs button").forEach(function(x){ x.classList.remove("on"); });
       b.classList.add("on");
       var tab = b.getAttribute("data-tab");
+      if(tab === "ats") bambuPushTool("ats");
       var editor = document.getElementById("editorCol"), preview = document.getElementById("previewCol");
       if(window.innerWidth <= 1020){
         editor.classList.toggle("hidden", tab === "preview");
@@ -2989,6 +2991,7 @@ function bindEvents(){
       var id = el.getAttribute("data-card");
       openCards[id] = !openCards[id];
       document.getElementById("card-"+id).classList.toggle("closed", !openCards[id]);
+      if((id === "ats" || id === "match") && openCards[id]) bambuPushTool(id);
       return;
     }
     if((el = e.target.closest("[data-tpl]"))){ D().design.template = el.getAttribute("data-tpl"); renderEditor(); refresh(); return; }
@@ -3041,6 +3044,7 @@ function bindEvents(){
       return;
     }
     if(e.target.closest("#btnMatch")){
+      bambuPushTool("match");
       var jd = document.getElementById("jobDesc");
       jobDescText = jd.value;
       if(!jobDescText.trim()){ toast(t("matchEmpty")); return; }
@@ -3094,11 +3098,52 @@ function bindEvents(){
   });
 }
 
+/* ---------- páginas por ferramenta (Portal Bambu) ---------- */
+var BAMBU_TOOL_SLUGS={"editor":"criar-curriculo-online","import":"importar-curriculo","ats":"analisar-curriculo-ats","match":"curriculo-para-vaga","letter":"carta-de-apresentacao"};
+var BAMBU_SLUG_TOOLS={}; Object.keys(BAMBU_TOOL_SLUGS).forEach(function(k){BAMBU_SLUG_TOOLS[BAMBU_TOOL_SLUGS[k]]=k;});
+var BAMBU_HOME_TITLE=document.title;
+function bambuToolFromUrl(){
+  if(window.__BAMBU_INITIAL_TOOL__&&BAMBU_TOOL_SLUGS[window.__BAMBU_INITIAL_TOOL__])return window.__BAMBU_INITIAL_TOOL__;
+  var m=location.pathname.match(/\/curriculo\/([^\/]+)\/?$/);
+  return m&&BAMBU_SLUG_TOOLS[m[1]]?BAMBU_SLUG_TOOLS[m[1]]:null;
+}
+function bambuToolTitle(id){
+  var label = id === "import" ? t("importBtn") : id === "letter" ? t("letter")
+    : id === "ats" ? t("secAts") : id === "match" ? t("secMatch") : t("tagline");
+  return label + " online grátis | BambuCurrículo";
+}
+function bambuPushTool(id){
+  var slug=BAMBU_TOOL_SLUGS[id]; if(!slug)return;
+  if(location.pathname!==("/curriculo/"+slug+"/"))history.pushState({bambuTool:id},"","/curriculo/"+slug+"/"+location.search);
+  document.title=bambuToolTitle(id);
+}
+function bambuOpenTool(id){
+  if(id === "letter"){ openLetter(); return; }
+  closeModal();
+  if(id === "ats" || id === "match"){
+    openCards[id] = true; renderEditor();
+    var cardEl = document.getElementById("card-" + id);
+    if(cardEl) cardEl.scrollIntoView({behavior:"smooth"});
+  } else if(id === "import"){
+    window.scrollTo(0,0);
+    var btn = document.getElementById("btnImport");
+    if(btn) btn.focus({preventScroll:true});
+  } else {
+    window.scrollTo(0,0);
+  }
+}
+window.addEventListener("popstate",function(e){
+  var id=(e.state&&e.state.bambuTool)||bambuToolFromUrl()||"editor";
+  bambuOpenTool(id);
+  document.title=id?bambuToolTitle(id):BAMBU_HOME_TITLE;
+});
+
 /* ================= init ================= */
 lang = detectLang();
 loadStore();
 bindEvents();
 applyLang(lang, false);
+var bambuInitTool=bambuToolFromUrl(); if(bambuInitTool)bambuOpenTool(bambuInitTool);
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(scaleSheet);
 /* hooks for automated verification */
 window.__bambu = {
